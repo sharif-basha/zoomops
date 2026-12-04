@@ -36,8 +36,38 @@ def get_lock(key, timeout=60, blocking_timeout=30):
     return get_cache().lock(site_key(key), timeout=timeout, blocking_timeout=blocking_timeout)
 
 
+_TZ_CACHE = {}
+
+
 def system_tz():
-    return ZoneInfo(get_system_timezone() or "UTC")
+    """The site's time zone. Uses zoneinfo, or pytz (bundled with Frappe) when the
+    server has no time zone database installed."""
+    name = (get_system_timezone() or "UTC").strip()
+    if name in _TZ_CACHE:
+        return _TZ_CACHE[name]
+    tz = None
+    try:
+        tz = ZoneInfo(name)
+    except Exception:
+        try:
+            import pytz
+
+            tz = pytz.timezone(name)
+        except Exception:
+            frappe.throw(
+                f"Time zone '{name}' is not recognised on this server. Set System Settings → Time Zone "
+                "to a valid name such as Asia/Kolkata, or install the time zone database "
+                "(pip install tzdata in the bench env, or apt install tzdata)."
+            )
+    _TZ_CACHE[name] = tz
+    return tz
+
+
+def _localize(naive):
+    tz = system_tz()
+    if hasattr(tz, "localize"):  # pytz
+        return tz.localize(naive)
+    return naive.replace(tzinfo=tz)
 
 
 def to_zoom_time(value):
@@ -46,7 +76,7 @@ def to_zoom_time(value):
         return None
     dt = get_datetime(value)
     if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=system_tz())
+        dt = _localize(dt)
     return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
