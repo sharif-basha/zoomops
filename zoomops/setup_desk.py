@@ -65,6 +65,7 @@ CHARTS = [
 ]
 
 SHORTCUTS = [
+    {"label": "Live Board", "type": "Page", "link_to": "zoom-live-board", "color": "Red"},
     {"label": "New Meeting", "type": "URL", "url": "/app/zoom-meeting/new", "color": "Blue"},
     {"label": "Meetings", "type": "DocType", "link_to": "Zoom Meeting", "doc_view": "List", "color": "Grey"},
     {"label": "Meeting Calendar", "type": "DocType", "link_to": "Zoom Meeting", "doc_view": "Calendar", "color": "Grey"},
@@ -76,6 +77,7 @@ SHORTCUTS = [
 
 CARDS = [
     ("Meetings", [
+        ("Page", "zoom-live-board", "Zoom Live Board"),
         ("DocType", "Zoom Meeting"),
         ("DocType", "Zoom Meeting Instance"),
         ("DocType", "Zoom Recording"),
@@ -181,11 +183,12 @@ def _make_workspace():
     links = []
     for label, items in CARDS:
         links.append({"type": "Card Break", "label": label, "link_count": len(items)})
-        for link_type, link_to in items:
+        for item in items:
+            link_type, link_to = item[0], item[1]
             links.append(
                 {
                     "type": "Link",
-                    "label": link_to,
+                    "label": item[2] if len(item) > 2 else link_to,
                     "link_type": link_type,
                     "link_to": link_to,
                     "is_query_report": 1 if link_type == "Report" else 0,
