@@ -1,0 +1,41 @@
+frappe.query_reports["Meeting Attendance Detail"] = {
+	filters: [
+		{
+			fieldname: "from_date",
+			label: __("From Date"),
+			fieldtype: "Date",
+			default: frappe.datetime.add_months(frappe.datetime.get_today(), -1),
+			reqd: 1,
+		},
+		{
+			fieldname: "to_date",
+			label: __("To Date"),
+			fieldtype: "Date",
+			default: frappe.datetime.get_today(),
+			reqd: 1,
+		},
+		{
+			fieldname: "zoom_account",
+			label: __("Zoom Account"),
+			fieldtype: "Link",
+			options: "Zoom Account",
+		},
+		{
+			fieldname: "meeting_instance",
+			label: __("Meeting Instance"),
+			fieldtype: "Link",
+			options: "Zoom Meeting Instance",
+		},
+		{
+			fieldname: "zoom_meeting",
+			label: __("Zoom Meeting"),
+			fieldtype: "Link",
+			options: "Zoom Meeting",
+		},
+		{
+			fieldname: "external_only",
+			label: __("External Participants Only"),
+			fieldtype: "Check",
+		},
+	],
+};

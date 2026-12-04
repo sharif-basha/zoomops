@@ -1,0 +1,231 @@
+# ZoomOps for Frappe
+
+Manage meetings and webinars across several Zoom accounts from Frappe Desk: schedule, edit and cancel them; sync changes in both directions; track attendance; and keep an audit trail of every Zoom API call and meeting change.
+
+Built for Frappe v15 (also targets v16). Sized for about 10 separate Zoom accounts, each connected with its own Server-to-Server OAuth app.
+
+## What you get
+
+| Area | Included |
+| --- | --- |
+| Accounts | One `Zoom Account` per Zoom account (Server-to-Server OAuth). Encrypted secrets, cached tokens with a refresh lock, **Test Connection**, **Sync Now** |
+| Meetings | Create / edit / cancel from Desk (scheduled, recurring, instant). Double-booking check per host. **Find Free Account** across all accounts. Start, join link, invitation copy |
+| Webinars | Create / edit / cancel webinars (one-off and recurring). Panelists with personal join links. Registration (auto or manual approval), registrant list with **Approve / Deny** in bulk, **Add Registrant**. Registered-vs-attended and no-show rate |
+| Sync | Webhooks for near-real-time updates. Polling every 15 minutes as a safety net. Three-way merge with conflict records you resolve side by side |
+| Attendance | Live join/leave from webhooks, then replaced by Zoom's participant report. Per-meeting metrics: unique attendees, peak concurrency, minutes attended, attendance %, late joiners. Daily usage rollups |
+| Reports | Account Usage Summary, Meeting Attendance Detail, Webinar Attendance, Host Activity, Sync Health |
+| Desk | ZoomOps workspace with number cards, charts, a calendar (colour per account) and a per-meeting insights chart |
+| Security | Roles: ZoomOps Admin / Manager / User / Auditor. Record-level rules for ZoomOps Users. HMAC-verified webhooks |
+| Audit | Zoom API Log (every call, secrets redacted). Zoom Audit Trail (insert-only, hash-chained, verified nightly) |
+
+---
+
+## 1. Copy the app from Windows into WSL
+
+You need a working Frappe bench inside WSL (for example `~/frappe-bench` with a site such as `mysite.local`). Check it first:
+
+```bash
+cd ~/frappe-bench && bench version
+```
+
+Then copy the zip from Windows into WSL and unzip it inside the bench's `apps` folder. Do this from the **WSL terminal**, not Windows Explorer. Unzipping inside Linux keeps file permissions correct and avoids stray `Zone.Identifier` files.
+
+```bash
+# 1. Find your Windows user name if you are not sure
+ls /mnt/c/Users/
+
+# 2. Copy the zip from your Windows Downloads folder into WSL
+cp /mnt/c/Users/<YourWindowsUser>/Downloads/zoomops.zip ~/
+
+# 3. Unzip it into the bench's apps folder
+sudo apt-get install -y unzip        # only if unzip is missing
+unzip -o ~/zoomops.zip -d ~/frappe-bench/apps/
+
+# 4. Check: you should see pyproject.toml, README.md and a zoomops/ folder
+ls ~/frappe-bench/apps/zoomops
+```
+
+Do not run the bench from `/mnt/c/...`. Keep everything under your Linux home folder; it is much faster and avoids permission problems.
+
+## 2. Install into your site
+
+```bash
+cd ~/frappe-bench
+
+# Make it a git repo so bench tooling treats it like other apps
+cd apps/zoomops && git init -q && git add -A && git commit -qm "ZoomOps 0.1.0" && cd ../..
+
+# Install the Python package into the bench environment
+./env/bin/pip install -e apps/zoomops
+
+# Register the app with the bench (adds a line to sites/apps.txt if missing)
+grep -qx "zoomops" sites/apps.txt || { sed -i -e '$a\' sites/apps.txt; echo "zoomops" >> sites/apps.txt; }
+
+# Install on your site (replace mysite.local)
+bench --site mysite.local install-app zoomops
+bench --site mysite.local enable-scheduler
+bench --site mysite.local clear-cache
+```
+
+Then start or restart the bench:
+
+- Development: `bench start` (this also runs the workers and scheduler)
+- Production: `sudo supervisorctl restart all` (or `bench restart`)
+
+Open Desk. You should see a **ZoomOps** workspace in the sidebar.
+
+## 3. Prepare each Zoom account (repeat 10 times)
+
+Do this once per Zoom account, signed in to [marketplace.zoom.us](https://marketplace.zoom.us) as that account's **owner or an admin** with permission to create Server-to-Server OAuth apps.
+
+1. **Develop → Build App → Server-to-Server OAuth App**. Name it `ZoomOps`.
+2. On **App Credentials**, copy the **Account ID**, **Client ID** and **Client Secret**.
+3. On **Information**, fill in the required company and contact fields.
+4. On **Scopes**, add the scopes below. Zoom's scope picker uses granular names; search for these and tick the `:admin` variants:
+   - Meetings: view a meeting, list meetings, create, update and delete meetings, view meeting invitation
+   - Past meetings: view past meeting, list past meeting instances, list past meeting participants
+   - Users: view a user, list users
+   - Reports: view meeting participant report
+   - Recordings: list recording files (optional)
+
+   Exact scope names (always pick the `:admin` version, never `:master`):
+
+   | Area | Scopes |
+   | --- | --- |
+   | Users | `user:read:list_users:admin`, `user:read:user:admin` |
+   | Meetings | `meeting:read:list_meetings:admin`, `meeting:read:meeting:admin`, `meeting:write:meeting:admin`, `meeting:update:meeting:admin`, `meeting:delete:meeting:admin`, `meeting:read:invitation:admin` |
+   | Past meetings | `meeting:read:past_meeting:admin`, `meeting:read:list_past_instances:admin`, `meeting:read:list_past_participants:admin` |
+   | Webinars | `webinar:read:list_webinars:admin`, `webinar:read:webinar:admin`, `webinar:write:webinar:admin`, `webinar:update:webinar:admin`, `webinar:delete:webinar:admin` |
+   | Webinar panelists | `webinar:read:list_panelists:admin`, `webinar:write:panelist:admin`, `webinar:delete:panelist:admin` |
+   | Webinar registrants | `webinar:read:list_registrants:admin`, `webinar:write:registrant:admin`, `webinar:update:registrant_status:admin` |
+   | Past webinars | `webinar:read:list_past_instances:admin`, `webinar:read:list_past_participants:admin` |
+   | Reports | `report:read:list_meeting_participants:admin`, `report:read:list_webinar_participants:admin`, `report:read:webinar:admin` |
+
+   If Zoom later says *"does not contain scopes: [...]"*, add exactly the scope it names. On older apps that use classic scopes, add `meeting:read:admin`, `meeting:write:admin`, `webinar:read:admin`, `webinar:write:admin`, `user:read:admin`, `report:read:admin`, `recording:read:admin`.
+5. On **Feature**, turn on **Event Subscriptions**, click **Add Event Subscription**, and copy the **Secret Token** shown there. Leave this page open; you will paste the endpoint URL in step 4 below.
+
+## 4. Connect the accounts in ZoomOps
+
+1. In Desk go to **Zoom Account → New**.
+2. Enter an Account Name (e.g. `Sales-1`), pick a calendar colour, and paste the **Account ID**, **Client ID**, **Client Secret** and **Webhook Secret Token**.
+3. Add yourself (and any owners) under **Account Admins**. Save.
+4. Copy the **Webhook Endpoint URL** shown on the form (Actions → Copy Webhook URL). Back in Zoom, paste it as the **Event notification endpoint URL**, click **Validate**, then add these events:
+   - Meeting: created, updated, deleted, started, ended, participant joined, participant left
+   - Webinar: created, updated, deleted, started, ended, participant joined, participant left, registration created, registration approved, registration denied, registration cancelled
+   - Recording: all recordings have completed (optional)
+   - User: created, updated (optional)
+5. Save the subscription, then **Activate** the app in Zoom.
+6. In ZoomOps click **Test Connection**. It pulls the account's users as Zoom Hosts. Then use **Actions → Sync Now** to import upcoming meetings, and **Backfill Past Meetings** to import the last 7 days of meetings that already happened.
+
+### Webhooks need a public HTTPS address
+
+Zoom must be able to reach your site over the internet. A bench running in WSL on your PC is not reachable from the internet, so:
+
+- **Without webhooks** everything still works, just slower: meetings sync every 15 minutes, and attendance is pulled from Zoom's reports after each meeting (paid Zoom plans only).
+- **For testing webhooks from WSL**, use a tunnel, for example Cloudflare's quick tunnel:
+
+  ```bash
+  curl -L https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb -o cloudflared.deb
+  sudo dpkg -i cloudflared.deb
+  cloudflared tunnel --url http://localhost:8000
+  ```
+
+  It prints an `https://….trycloudflare.com` address. Then:
+
+  ```bash
+  bench use mysite.local                       # serve this site for any host name
+  bench --site mysite.local set-config host_name https://<your-tunnel>.trycloudflare.com
+  ```
+
+  Re-save each Zoom Account so its Webhook Endpoint URL uses the tunnel address, and paste that into Zoom. Quick-tunnel addresses change on every restart; for production deploy on a server with a fixed domain and HTTPS.
+
+## 5. Give people access
+
+Assign roles in **User → Roles**:
+
+| Role | Can do |
+| --- | --- |
+| ZoomOps Admin | Everything: accounts, settings, all meetings, logs |
+| ZoomOps Manager | All meetings and analytics. Narrow to some accounts with **User Permission** on `Zoom Account` |
+| ZoomOps User | Create meetings; see and edit only meetings they own, host (Zoom Host → Frappe User), or whose account they administer |
+| ZoomOps Auditor | Read-only, including Audit Trail and API Log |
+
+Map Zoom hosts to Frappe users in **Zoom Host → Frappe User** (done automatically when emails match).
+
+## 6. Webinars
+
+Webinars need the **Zoom Webinars add-on licence** on the host. In ZoomOps, open each such host (**Zoom Host**) and tick **Has Webinar Licence**. It is also ticked automatically once the host has any webinar in Zoom.
+
+- **New webinar**: ZoomOps → New Webinar. Set the time, click **Find Free Account** (it only lists hosts with a webinar licence), choose **Registration** (No Registration / Automatically Approve / Manually Approve), and add **Panelists** (name + email). Save. When synced, the form shows the attendee join link and the registration link, and each panelist row gets a personal join link.
+- **Registrants**: Registrants → View Registrants. Tick people and use **Actions → Approve in Zoom / Deny in Zoom**. Zoom emails approved people their link. **Add Registrant** registers someone manually. Registrants refresh by webhook, every 15 minutes, or with **Refresh from Zoom**.
+- **After the webinar**: the run appears under **Runs & Attendance** with the same chart as meetings. Once finalized, each registrant shows **Attended** and minutes, and the **Webinar Attendance** report shows approved vs attended and the no-show rate.
+
+## 7. Day-to-day use
+
+- **New meeting**: ZoomOps → New Meeting. Pick an account and host, or set the time first and click **Find Free Account** to see which accounts have a free licensed host. Save. The status shows **Pending** and turns **Synced** within a few seconds when the worker has created it in Zoom.
+- **Edit**: change the form and save. Changes made in Zoom flow back by webhook or the 15-minute sync.
+- **Conflicts**: if the same field was changed in both Desk and Zoom, the meeting shows **Conflict**. Open it, click **Resolve Conflict**, compare, and choose **Keep Desk Version** or **Keep Zoom Version**.
+- **Cancel**: Actions → Cancel in Zoom. The record stays for audit and analytics.
+- **Attendance**: open a Meeting Instance for the chart and attendee table, or run **Meeting Attendance Detail**.
+
+## Scheduled jobs
+
+| When | Job |
+| --- | --- |
+| Every 5 min | Retry pending meeting pushes; finalize attendance for ended meetings; retry stuck webhooks |
+| Every 15 min | Sync hosts and upcoming meetings for every enabled account |
+| 01:15 daily | Backfill past meeting instances (last 2 days, set in ZoomOps Settings) |
+| 02:30 daily | Daily usage rollups |
+| 03:00 daily | Delete logs past retention; verify the audit hash chain |
+
+## Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| Meeting stays **Pending** | Workers must be running (`bench start` in dev, supervisor in production). Look at the meeting's Last Sync Error, then **Zoom API Log** |
+| Test Connection says credentials rejected | Re-copy Account ID / Client ID / Secret; make sure the Zoom app is **activated** |
+| Zoom says "URL validation failed" | The Webhook Secret Token in ZoomOps must match Zoom's, the account must be saved first, and the URL must be reachable over HTTPS |
+| `invalid signature` in Zoom's webhook logs | The secret token was regenerated in Zoom; paste the new one into the Zoom Account |
+| No attendance after a meeting | Free (Basic) Zoom accounts have no participant report API; attendance then comes from webhooks only |
+| Nothing runs on schedule | `bench --site mysite.local enable-scheduler`, then check **Scheduled Job Log** |
+| Any other error | Desk → **Error Log**, and the **Zoom Webhook Event** list (Failed events have a **Retry** button) |
+
+## Upgrading to a new version of the zip
+
+```bash
+cp /mnt/c/Users/<YourWindowsUser>/Downloads/zoomops.zip ~/
+unzip -o ~/zoomops.zip -d ~/frappe-bench/apps/
+cd ~/frappe-bench
+bench --site mysite.local migrate        # creates new DocTypes and refreshes the workspace
+bench --site mysite.local clear-cache
+bench restart                            # or stop and re-run bench start
+```
+
+## Uninstall
+
+```bash
+bench --site mysite.local uninstall-app zoomops
+```
+
+## App layout
+
+```text
+zoomops/
+├── pyproject.toml
+└── zoomops/
+    ├── hooks.py            # scheduler, permission hooks, install hooks
+    ├── auth.py             # S2S OAuth tokens + Redis lock
+    ├── zoom_client.py      # the only code that calls Zoom; logs every call
+    ├── meetings.py         # push to Zoom, apply from Zoom, three-way merge (meetings + webinars)
+    ├── webinars.py         # panelists and registrants
+    ├── controllers.py      # shared validation for Zoom Meeting / Zoom Webinar
+    ├── sync.py             # 15-minute reconcile, backfill
+    ├── webhooks.py         # verified webhook inbox + event handlers
+    ├── analytics.py        # attendance metrics, finalize, daily rollup
+    ├── permissions.py      # record-level rules for ZoomOps User
+    ├── audit.py            # hash-chained audit trail
+    ├── api.py              # whitelisted methods used by Desk buttons
+    ├── tasks.py            # scheduler entry points
+    ├── install.py, setup_desk.py
+    └── zoomops/            # module: 16 DocTypes, 5 reports
+```

@@ -1,0 +1,163 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "autoincrement",
+ "creation": "2026-12-03 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "zoom_account",
+  "method",
+  "endpoint",
+  "status_code",
+  "latency_ms",
+  "cb1",
+  "origin",
+  "actor",
+  "correlation_id",
+  "rate_limit_remaining",
+  "rate_limit_type",
+  "zoom_error_code",
+  "error",
+  "body_section",
+  "request_body"
+ ],
+ "fields": [
+  {
+   "fieldname": "zoom_account",
+   "fieldtype": "Link",
+   "idx": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Zoom Account",
+   "options": "Zoom Account"
+  },
+  {
+   "fieldname": "method",
+   "fieldtype": "Data",
+   "idx": 2,
+   "in_list_view": 1,
+   "label": "Method"
+  },
+  {
+   "fieldname": "endpoint",
+   "fieldtype": "Data",
+   "idx": 3,
+   "in_list_view": 1,
+   "label": "Endpoint"
+  },
+  {
+   "fieldname": "status_code",
+   "fieldtype": "Int",
+   "idx": 4,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status"
+  },
+  {
+   "fieldname": "latency_ms",
+   "fieldtype": "Int",
+   "idx": 5,
+   "label": "Latency (ms)"
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break",
+   "idx": 6
+  },
+  {
+   "fieldname": "origin",
+   "fieldtype": "Data",
+   "idx": 7,
+   "label": "Origin"
+  },
+  {
+   "fieldname": "actor",
+   "fieldtype": "Data",
+   "idx": 8,
+   "label": "Actor"
+  },
+  {
+   "fieldname": "correlation_id",
+   "fieldtype": "Data",
+   "idx": 9,
+   "label": "Correlation ID",
+   "search_index": 1
+  },
+  {
+   "fieldname": "rate_limit_remaining",
+   "fieldtype": "Data",
+   "idx": 10,
+   "label": "Rate Limit Remaining"
+  },
+  {
+   "fieldname": "rate_limit_type",
+   "fieldtype": "Data",
+   "idx": 11,
+   "label": "Rate Limit Type"
+  },
+  {
+   "fieldname": "zoom_error_code",
+   "fieldtype": "Data",
+   "idx": 12,
+   "label": "Zoom Error Code"
+  },
+  {
+   "fieldname": "error",
+   "fieldtype": "Small Text",
+   "idx": 13,
+   "label": "Error"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "body_section",
+   "fieldtype": "Section Break",
+   "idx": 14,
+   "label": "Request"
+  },
+  {
+   "fieldname": "request_body",
+   "fieldtype": "Code",
+   "idx": 15,
+   "label": "Request Body (redacted)",
+   "options": "JSON"
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-03 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "ZoomOps",
+ "name": "Zoom API Log",
+ "naming_rule": "Autoincrement",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "ZoomOps Admin"
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "ZoomOps Auditor"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

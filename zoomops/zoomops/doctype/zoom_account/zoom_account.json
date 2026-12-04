@@ -1,0 +1,244 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "field:account_name",
+ "creation": "2026-12-03 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "account_name",
+  "enabled",
+  "color",
+  "cb1",
+  "auth_status",
+  "licensed_hosts",
+  "credentials_section",
+  "zoom_account_id",
+  "client_id",
+  "client_secret",
+  "webhook_secret_token",
+  "cb2",
+  "webhook_url",
+  "granted_scopes",
+  "token_expires_at",
+  "sync_section",
+  "last_sync",
+  "last_sync_status",
+  "cb3",
+  "last_error",
+  "admins_section",
+  "account_admins"
+ ],
+ "fields": [
+  {
+   "fieldname": "account_name",
+   "fieldtype": "Data",
+   "idx": 1,
+   "in_list_view": 1,
+   "label": "Account Name",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "idx": 2,
+   "in_list_view": 1,
+   "label": "Enabled"
+  },
+  {
+   "fieldname": "color",
+   "fieldtype": "Color",
+   "idx": 3,
+   "label": "Calendar Colour"
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break",
+   "idx": 4
+  },
+  {
+   "default": "Not Connected",
+   "fieldname": "auth_status",
+   "fieldtype": "Select",
+   "idx": 5,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Connection Status",
+   "options": "Not Connected\nActive\nReauthorization Required\nDisabled",
+   "read_only": 1
+  },
+  {
+   "fieldname": "licensed_hosts",
+   "fieldtype": "Int",
+   "idx": 6,
+   "label": "Licensed Hosts",
+   "read_only": 1
+  },
+  {
+   "description": "Create a Server-to-Server OAuth app inside this Zoom account (marketplace.zoom.us \u2192 Develop \u2192 Build App) and paste its credentials here.",
+   "fieldname": "credentials_section",
+   "fieldtype": "Section Break",
+   "idx": 7,
+   "label": "Zoom App Credentials (Server-to-Server OAuth)"
+  },
+  {
+   "fieldname": "zoom_account_id",
+   "fieldtype": "Data",
+   "idx": 8,
+   "label": "Zoom Account ID",
+   "reqd": 1
+  },
+  {
+   "fieldname": "client_id",
+   "fieldtype": "Data",
+   "idx": 9,
+   "label": "Client ID",
+   "reqd": 1
+  },
+  {
+   "fieldname": "client_secret",
+   "fieldtype": "Password",
+   "idx": 10,
+   "label": "Client Secret",
+   "reqd": 1
+  },
+  {
+   "description": "From the app's Feature \u2192 Event Subscriptions page. Needed for real-time updates.",
+   "fieldname": "webhook_secret_token",
+   "fieldtype": "Password",
+   "idx": 11,
+   "label": "Webhook Secret Token"
+  },
+  {
+   "fieldname": "cb2",
+   "fieldtype": "Column Break",
+   "idx": 12
+  },
+  {
+   "description": "Paste this as the Event notification endpoint URL in the Zoom app.",
+   "fieldname": "webhook_url",
+   "fieldtype": "Small Text",
+   "idx": 13,
+   "label": "Webhook Endpoint URL",
+   "read_only": 1
+  },
+  {
+   "fieldname": "granted_scopes",
+   "fieldtype": "Small Text",
+   "idx": 14,
+   "label": "Granted Scopes",
+   "read_only": 1
+  },
+  {
+   "fieldname": "token_expires_at",
+   "fieldtype": "Datetime",
+   "idx": 15,
+   "label": "Token Expires At",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sync_section",
+   "fieldtype": "Section Break",
+   "idx": 16,
+   "label": "Sync"
+  },
+  {
+   "fieldname": "last_sync",
+   "fieldtype": "Datetime",
+   "idx": 17,
+   "label": "Last Sync",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_sync_status",
+   "fieldtype": "Small Text",
+   "idx": 18,
+   "label": "Last Sync Result",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb3",
+   "fieldtype": "Column Break",
+   "idx": 19
+  },
+  {
+   "fieldname": "last_error",
+   "fieldtype": "Small Text",
+   "idx": 20,
+   "label": "Last Error",
+   "read_only": 1
+  },
+  {
+   "fieldname": "admins_section",
+   "fieldtype": "Section Break",
+   "idx": 21,
+   "label": "Account Admins"
+  },
+  {
+   "description": "Users who administer this Zoom account. They can see and manage all of its meetings.",
+   "fieldname": "account_admins",
+   "fieldtype": "Table",
+   "idx": 22,
+   "label": "Account Admins",
+   "options": "Zoom Account Admin"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-03 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "ZoomOps",
+ "name": "Zoom Account",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "ZoomOps Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "ZoomOps Manager"
+  },
+  {
+   "read": 1,
+   "role": "ZoomOps User"
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "ZoomOps Auditor"
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

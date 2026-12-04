@@ -1,0 +1,175 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "autoincrement",
+ "creation": "2026-12-03 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "action",
+  "reference_doctype",
+  "reference_name",
+  "zoom_account",
+  "actor",
+  "origin",
+  "cb1",
+  "event_time",
+  "ip_address",
+  "correlation_id",
+  "prev_hash",
+  "record_hash",
+  "data_section",
+  "diff",
+  "before",
+  "after"
+ ],
+ "fields": [
+  {
+   "fieldname": "action",
+   "fieldtype": "Data",
+   "idx": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Action"
+  },
+  {
+   "fieldname": "reference_doctype",
+   "fieldtype": "Link",
+   "idx": 2,
+   "label": "Reference Type",
+   "options": "DocType"
+  },
+  {
+   "fieldname": "reference_name",
+   "fieldtype": "Dynamic Link",
+   "idx": 3,
+   "in_list_view": 1,
+   "label": "Reference",
+   "options": "reference_doctype"
+  },
+  {
+   "fieldname": "zoom_account",
+   "fieldtype": "Link",
+   "idx": 4,
+   "in_standard_filter": 1,
+   "label": "Zoom Account",
+   "options": "Zoom Account"
+  },
+  {
+   "fieldname": "actor",
+   "fieldtype": "Data",
+   "idx": 5,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Actor"
+  },
+  {
+   "fieldname": "origin",
+   "fieldtype": "Select",
+   "idx": 6,
+   "in_standard_filter": 1,
+   "label": "Origin",
+   "options": "Desk\nAPI\nWebhook\nScheduler\nSystem"
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break",
+   "idx": 7
+  },
+  {
+   "fieldname": "event_time",
+   "fieldtype": "Datetime",
+   "idx": 8,
+   "in_list_view": 1,
+   "label": "Time"
+  },
+  {
+   "fieldname": "ip_address",
+   "fieldtype": "Data",
+   "idx": 9,
+   "label": "IP Address"
+  },
+  {
+   "fieldname": "correlation_id",
+   "fieldtype": "Data",
+   "idx": 10,
+   "label": "Correlation ID",
+   "search_index": 1
+  },
+  {
+   "fieldname": "prev_hash",
+   "fieldtype": "Data",
+   "idx": 11,
+   "label": "Previous Hash"
+  },
+  {
+   "fieldname": "record_hash",
+   "fieldtype": "Data",
+   "idx": 12,
+   "label": "Record Hash"
+  },
+  {
+   "fieldname": "data_section",
+   "fieldtype": "Section Break",
+   "idx": 13,
+   "label": "Data"
+  },
+  {
+   "fieldname": "diff",
+   "fieldtype": "Code",
+   "idx": 14,
+   "label": "Changes",
+   "options": "JSON"
+  },
+  {
+   "fieldname": "before",
+   "fieldtype": "Code",
+   "idx": 15,
+   "label": "Before",
+   "options": "JSON"
+  },
+  {
+   "fieldname": "after",
+   "fieldtype": "Code",
+   "idx": 16,
+   "label": "After",
+   "options": "JSON"
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-03 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "ZoomOps",
+ "name": "Zoom Audit Trail",
+ "naming_rule": "Autoincrement",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "ZoomOps Admin"
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "ZoomOps Auditor"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

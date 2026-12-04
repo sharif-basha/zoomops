@@ -1,0 +1,156 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "format:{zoom_account}-{date}",
+ "creation": "2026-12-03 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "date",
+  "zoom_account",
+  "meetings_held",
+  "webinars_held",
+  "meeting_minutes",
+  "active_hosts",
+  "cb1",
+  "participants",
+  "unique_participants",
+  "participant_minutes",
+  "avg_duration_min",
+  "avg_attendance_percent"
+ ],
+ "fields": [
+  {
+   "fieldname": "date",
+   "fieldtype": "Date",
+   "idx": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "zoom_account",
+   "fieldtype": "Link",
+   "idx": 2,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Zoom Account",
+   "options": "Zoom Account",
+   "reqd": 1
+  },
+  {
+   "fieldname": "meetings_held",
+   "fieldtype": "Int",
+   "idx": 3,
+   "in_list_view": 1,
+   "label": "Meetings + Webinars Held"
+  },
+  {
+   "fieldname": "webinars_held",
+   "fieldtype": "Int",
+   "idx": 4,
+   "label": "Webinars Held"
+  },
+  {
+   "fieldname": "meeting_minutes",
+   "fieldtype": "Float",
+   "idx": 5,
+   "in_list_view": 1,
+   "label": "Meeting Minutes",
+   "precision": "1"
+  },
+  {
+   "fieldname": "active_hosts",
+   "fieldtype": "Int",
+   "idx": 6,
+   "label": "Active Hosts"
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break",
+   "idx": 7
+  },
+  {
+   "fieldname": "participants",
+   "fieldtype": "Int",
+   "idx": 8,
+   "label": "Participants (sum per meeting)"
+  },
+  {
+   "fieldname": "unique_participants",
+   "fieldtype": "Int",
+   "idx": 9,
+   "label": "Unique Participants"
+  },
+  {
+   "fieldname": "participant_minutes",
+   "fieldtype": "Float",
+   "idx": 10,
+   "label": "Participant Minutes",
+   "precision": "1"
+  },
+  {
+   "fieldname": "avg_duration_min",
+   "fieldtype": "Float",
+   "idx": 11,
+   "label": "Avg Meeting Duration (min)",
+   "precision": "1"
+  },
+  {
+   "fieldname": "avg_attendance_percent",
+   "fieldtype": "Percent",
+   "idx": 12,
+   "label": "Avg Attendance %"
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-03 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "ZoomOps",
+ "name": "Zoom Usage Daily",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  },
+  {
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "ZoomOps Admin"
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "ZoomOps Manager"
+  },
+  {
+   "read": 1,
+   "role": "ZoomOps User"
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "ZoomOps Auditor"
+  }
+ ],
+ "sort_field": "date",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

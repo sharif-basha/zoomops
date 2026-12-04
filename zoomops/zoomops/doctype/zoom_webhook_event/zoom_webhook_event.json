@@ -1,0 +1,138 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "autoincrement",
+ "creation": "2026-12-03 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "event_type",
+  "zoom_account",
+  "status",
+  "received_at",
+  "cb1",
+  "processed_at",
+  "attempts",
+  "event_id",
+  "error",
+  "payload_section",
+  "payload"
+ ],
+ "fields": [
+  {
+   "fieldname": "event_type",
+   "fieldtype": "Data",
+   "idx": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Event"
+  },
+  {
+   "fieldname": "zoom_account",
+   "fieldtype": "Link",
+   "idx": 2,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Zoom Account",
+   "options": "Zoom Account"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "idx": 3,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Queued\nProcessed\nIgnored\nFailed"
+  },
+  {
+   "fieldname": "received_at",
+   "fieldtype": "Datetime",
+   "idx": 4,
+   "in_list_view": 1,
+   "label": "Received At"
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break",
+   "idx": 5
+  },
+  {
+   "fieldname": "processed_at",
+   "fieldtype": "Datetime",
+   "idx": 6,
+   "label": "Processed At"
+  },
+  {
+   "fieldname": "attempts",
+   "fieldtype": "Int",
+   "idx": 7,
+   "label": "Attempts"
+  },
+  {
+   "fieldname": "event_id",
+   "fieldtype": "Data",
+   "idx": 8,
+   "label": "Event ID",
+   "unique": 1
+  },
+  {
+   "fieldname": "error",
+   "fieldtype": "Small Text",
+   "idx": 9,
+   "label": "Error"
+  },
+  {
+   "fieldname": "payload_section",
+   "fieldtype": "Section Break",
+   "idx": 10,
+   "label": "Payload"
+  },
+  {
+   "fieldname": "payload",
+   "fieldtype": "Code",
+   "idx": 11,
+   "label": "Payload",
+   "options": "JSON"
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-03 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "ZoomOps",
+ "name": "Zoom Webhook Event",
+ "naming_rule": "Autoincrement",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "ZoomOps Admin",
+   "write": 1
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "ZoomOps Auditor"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

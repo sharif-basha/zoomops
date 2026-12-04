@@ -1,0 +1,190 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "hash",
+ "creation": "2026-12-03 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "zoom_webinar",
+  "zoom_account",
+  "full_name",
+  "email",
+  "status",
+  "cb1",
+  "attended",
+  "attended_minutes",
+  "registered_at",
+  "join_url",
+  "ids_section",
+  "first_name",
+  "last_name",
+  "registrant_id",
+  "registrant_key"
+ ],
+ "fields": [
+  {
+   "fieldname": "zoom_webinar",
+   "fieldtype": "Link",
+   "idx": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Zoom Webinar",
+   "options": "Zoom Webinar",
+   "reqd": 1
+  },
+  {
+   "fieldname": "zoom_account",
+   "fieldtype": "Link",
+   "idx": 2,
+   "in_standard_filter": 1,
+   "label": "Zoom Account",
+   "options": "Zoom Account"
+  },
+  {
+   "fieldname": "full_name",
+   "fieldtype": "Data",
+   "idx": 3,
+   "in_list_view": 1,
+   "label": "Name"
+  },
+  {
+   "fieldname": "email",
+   "fieldtype": "Data",
+   "idx": 4,
+   "in_list_view": 1,
+   "label": "Email",
+   "options": "Email",
+   "search_index": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "idx": 5,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Pending\nApproved\nDenied"
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break",
+   "idx": 6
+  },
+  {
+   "fieldname": "attended",
+   "fieldtype": "Check",
+   "idx": 7,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Attended"
+  },
+  {
+   "fieldname": "attended_minutes",
+   "fieldtype": "Float",
+   "idx": 8,
+   "label": "Minutes Attended",
+   "precision": "1"
+  },
+  {
+   "fieldname": "registered_at",
+   "fieldtype": "Datetime",
+   "idx": 9,
+   "label": "Registered At"
+  },
+  {
+   "fieldname": "join_url",
+   "fieldtype": "Small Text",
+   "idx": 10,
+   "label": "Personal Join Link"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "ids_section",
+   "fieldtype": "Section Break",
+   "idx": 11,
+   "label": "Details"
+  },
+  {
+   "fieldname": "first_name",
+   "fieldtype": "Data",
+   "idx": 12,
+   "label": "First Name"
+  },
+  {
+   "fieldname": "last_name",
+   "fieldtype": "Data",
+   "idx": 13,
+   "label": "Last Name"
+  },
+  {
+   "fieldname": "registrant_id",
+   "fieldtype": "Data",
+   "idx": 14,
+   "label": "Zoom Registrant ID"
+  },
+  {
+   "fieldname": "registrant_key",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "idx": 15,
+   "label": "Registrant Key",
+   "unique": 1
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-03 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "ZoomOps",
+ "name": "Zoom Webinar Registrant",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "ZoomOps Admin",
+   "write": 1
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "ZoomOps Manager",
+   "write": 1
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "role": "ZoomOps User",
+   "write": 1
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "ZoomOps Auditor"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "full_name",
+ "track_changes": 0
+}

@@ -1,0 +1,187 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "ZSC-.#####",
+ "creation": "2026-12-03 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "zoom_meeting",
+  "zoom_webinar",
+  "zoom_account",
+  "status",
+  "conflicting_fields",
+  "cb1",
+  "resolution",
+  "resolved_by",
+  "resolved_on",
+  "diff_section",
+  "diff_html",
+  "snap_section",
+  "local_snapshot",
+  "remote_snapshot",
+  "base_snapshot"
+ ],
+ "fields": [
+  {
+   "fieldname": "zoom_meeting",
+   "fieldtype": "Link",
+   "idx": 1,
+   "in_list_view": 1,
+   "label": "Zoom Meeting",
+   "options": "Zoom Meeting"
+  },
+  {
+   "fieldname": "zoom_webinar",
+   "fieldtype": "Link",
+   "idx": 2,
+   "in_list_view": 1,
+   "label": "Zoom Webinar",
+   "options": "Zoom Webinar"
+  },
+  {
+   "fieldname": "zoom_account",
+   "fieldtype": "Link",
+   "idx": 3,
+   "in_standard_filter": 1,
+   "label": "Zoom Account",
+   "options": "Zoom Account"
+  },
+  {
+   "default": "Open",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "idx": 4,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Open\nResolved"
+  },
+  {
+   "fieldname": "conflicting_fields",
+   "fieldtype": "Small Text",
+   "idx": 5,
+   "in_list_view": 1,
+   "label": "Conflicting Fields"
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break",
+   "idx": 6
+  },
+  {
+   "fieldname": "resolution",
+   "fieldtype": "Select",
+   "idx": 7,
+   "label": "Resolution",
+   "options": "\nKeep Local\nKeep Remote",
+   "read_only": 1
+  },
+  {
+   "fieldname": "resolved_by",
+   "fieldtype": "Link",
+   "idx": 8,
+   "label": "Resolved By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "resolved_on",
+   "fieldtype": "Datetime",
+   "idx": 9,
+   "label": "Resolved On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "diff_section",
+   "fieldtype": "Section Break",
+   "idx": 10,
+   "label": "Differences"
+  },
+  {
+   "fieldname": "diff_html",
+   "fieldtype": "HTML",
+   "idx": 11,
+   "label": "Differences"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "snap_section",
+   "fieldtype": "Section Break",
+   "idx": 12,
+   "label": "Snapshots"
+  },
+  {
+   "fieldname": "local_snapshot",
+   "fieldtype": "Code",
+   "idx": 13,
+   "label": "Desk Version",
+   "options": "JSON",
+   "read_only": 1
+  },
+  {
+   "fieldname": "remote_snapshot",
+   "fieldtype": "Code",
+   "idx": 14,
+   "label": "Zoom Version",
+   "options": "JSON",
+   "read_only": 1
+  },
+  {
+   "fieldname": "base_snapshot",
+   "fieldtype": "Code",
+   "idx": 15,
+   "label": "Last Synced Version",
+   "options": "JSON",
+   "read_only": 1
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-03 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "ZoomOps",
+ "name": "Zoom Sync Conflict",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "ZoomOps Admin",
+   "write": 1
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "ZoomOps Manager",
+   "write": 1
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "ZoomOps Auditor"
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

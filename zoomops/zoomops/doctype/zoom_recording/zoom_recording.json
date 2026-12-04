@@ -1,0 +1,156 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "hash",
+ "creation": "2026-12-03 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "meeting_instance",
+  "zoom_meeting",
+  "zoom_account",
+  "recording_file_id",
+  "recording_type",
+  "cb1",
+  "file_type",
+  "file_size_mb",
+  "recording_start",
+  "recording_end",
+  "play_url",
+  "status"
+ ],
+ "fields": [
+  {
+   "fieldname": "meeting_instance",
+   "fieldtype": "Link",
+   "idx": 1,
+   "in_list_view": 1,
+   "label": "Meeting Instance",
+   "options": "Zoom Meeting Instance"
+  },
+  {
+   "fieldname": "zoom_meeting",
+   "fieldtype": "Link",
+   "idx": 2,
+   "in_standard_filter": 1,
+   "label": "Zoom Meeting",
+   "options": "Zoom Meeting"
+  },
+  {
+   "fieldname": "zoom_account",
+   "fieldtype": "Link",
+   "idx": 3,
+   "in_standard_filter": 1,
+   "label": "Zoom Account",
+   "options": "Zoom Account"
+  },
+  {
+   "fieldname": "recording_file_id",
+   "fieldtype": "Data",
+   "idx": 4,
+   "label": "Recording File ID",
+   "unique": 1
+  },
+  {
+   "fieldname": "recording_type",
+   "fieldtype": "Data",
+   "idx": 5,
+   "in_list_view": 1,
+   "label": "Recording Type"
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break",
+   "idx": 6
+  },
+  {
+   "fieldname": "file_type",
+   "fieldtype": "Data",
+   "idx": 7,
+   "in_list_view": 1,
+   "label": "File Type"
+  },
+  {
+   "fieldname": "file_size_mb",
+   "fieldtype": "Float",
+   "idx": 8,
+   "label": "File Size (MB)",
+   "precision": "1"
+  },
+  {
+   "fieldname": "recording_start",
+   "fieldtype": "Datetime",
+   "idx": 9,
+   "label": "Recording Start"
+  },
+  {
+   "fieldname": "recording_end",
+   "fieldtype": "Datetime",
+   "idx": 10,
+   "label": "Recording End"
+  },
+  {
+   "fieldname": "play_url",
+   "fieldtype": "Small Text",
+   "idx": 11,
+   "label": "Play URL"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Data",
+   "idx": 12,
+   "label": "Status"
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-03 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "ZoomOps",
+ "name": "Zoom Recording",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "ZoomOps Admin",
+   "write": 1
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "ZoomOps Manager"
+  },
+  {
+   "read": 1,
+   "role": "ZoomOps User"
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "ZoomOps Auditor"
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

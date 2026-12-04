@@ -1,0 +1,314 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "hash",
+ "creation": "2026-12-03 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "topic",
+  "event_type",
+  "zoom_meeting",
+  "zoom_webinar",
+  "zoom_account",
+  "host",
+  "zoom_meeting_id",
+  "zoom_uuid",
+  "cb1",
+  "status",
+  "actual_start",
+  "actual_end",
+  "duration_min",
+  "finalize_attempts",
+  "metrics_section",
+  "participant_count",
+  "unique_participants",
+  "peak_concurrency",
+  "late_joiners",
+  "cb2",
+  "total_participant_minutes",
+  "avg_attendance_minutes",
+  "avg_attendance_percent",
+  "start_delay_minutes",
+  "registrants_approved",
+  "registrants_attended",
+  "insights_section",
+  "insights_html"
+ ],
+ "fields": [
+  {
+   "fieldname": "topic",
+   "fieldtype": "Data",
+   "idx": 1,
+   "in_list_view": 1,
+   "label": "Topic",
+   "length": 255,
+   "read_only": 1
+  },
+  {
+   "default": "Meeting",
+   "fieldname": "event_type",
+   "fieldtype": "Select",
+   "idx": 2,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Type",
+   "options": "Meeting\nWebinar",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.event_type!='Webinar'",
+   "fieldname": "zoom_meeting",
+   "fieldtype": "Link",
+   "idx": 3,
+   "in_standard_filter": 1,
+   "label": "Zoom Meeting",
+   "options": "Zoom Meeting",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.event_type=='Webinar'",
+   "fieldname": "zoom_webinar",
+   "fieldtype": "Link",
+   "idx": 4,
+   "in_standard_filter": 1,
+   "label": "Zoom Webinar",
+   "options": "Zoom Webinar",
+   "read_only": 1
+  },
+  {
+   "fieldname": "zoom_account",
+   "fieldtype": "Link",
+   "idx": 5,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Zoom Account",
+   "options": "Zoom Account",
+   "read_only": 1
+  },
+  {
+   "fieldname": "host",
+   "fieldtype": "Link",
+   "idx": 6,
+   "in_standard_filter": 1,
+   "label": "Host",
+   "options": "Zoom Host",
+   "read_only": 1
+  },
+  {
+   "fieldname": "zoom_meeting_id",
+   "fieldtype": "Data",
+   "idx": 7,
+   "label": "Zoom ID",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "zoom_uuid",
+   "fieldtype": "Data",
+   "idx": 8,
+   "label": "Zoom UUID",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break",
+   "idx": 9
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "idx": 10,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Live\nEnded\nFinalized",
+   "read_only": 1
+  },
+  {
+   "fieldname": "actual_start",
+   "fieldtype": "Datetime",
+   "idx": 11,
+   "in_list_view": 1,
+   "label": "Actual Start",
+   "read_only": 1
+  },
+  {
+   "fieldname": "actual_end",
+   "fieldtype": "Datetime",
+   "idx": 12,
+   "label": "Actual End",
+   "read_only": 1
+  },
+  {
+   "fieldname": "duration_min",
+   "fieldtype": "Float",
+   "idx": 13,
+   "label": "Duration (min)",
+   "precision": "1",
+   "read_only": 1
+  },
+  {
+   "fieldname": "finalize_attempts",
+   "fieldtype": "Int",
+   "hidden": 1,
+   "idx": 14,
+   "label": "Finalize Attempts",
+   "read_only": 1
+  },
+  {
+   "fieldname": "metrics_section",
+   "fieldtype": "Section Break",
+   "idx": 15,
+   "label": "Attendance Metrics"
+  },
+  {
+   "fieldname": "participant_count",
+   "fieldtype": "Int",
+   "idx": 16,
+   "label": "Join Sessions",
+   "read_only": 1
+  },
+  {
+   "fieldname": "unique_participants",
+   "fieldtype": "Int",
+   "idx": 17,
+   "in_list_view": 1,
+   "label": "Unique Participants",
+   "read_only": 1
+  },
+  {
+   "fieldname": "peak_concurrency",
+   "fieldtype": "Int",
+   "idx": 18,
+   "label": "Peak Concurrency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "late_joiners",
+   "fieldtype": "Int",
+   "idx": 19,
+   "label": "Late Joiners (>5 min)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb2",
+   "fieldtype": "Column Break",
+   "idx": 20
+  },
+  {
+   "fieldname": "total_participant_minutes",
+   "fieldtype": "Float",
+   "idx": 21,
+   "label": "Participant Minutes",
+   "precision": "1",
+   "read_only": 1
+  },
+  {
+   "fieldname": "avg_attendance_minutes",
+   "fieldtype": "Float",
+   "idx": 22,
+   "label": "Avg Time Attended (min)",
+   "precision": "1",
+   "read_only": 1
+  },
+  {
+   "fieldname": "avg_attendance_percent",
+   "fieldtype": "Percent",
+   "idx": 23,
+   "label": "Avg Attendance %",
+   "read_only": 1
+  },
+  {
+   "fieldname": "start_delay_minutes",
+   "fieldtype": "Float",
+   "idx": 24,
+   "label": "Start Delay (min)",
+   "precision": "1",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.event_type=='Webinar'",
+   "fieldname": "registrants_approved",
+   "fieldtype": "Int",
+   "idx": 25,
+   "label": "Approved Registrants",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.event_type=='Webinar'",
+   "fieldname": "registrants_attended",
+   "fieldtype": "Int",
+   "idx": 26,
+   "label": "Registrants Who Attended",
+   "read_only": 1
+  },
+  {
+   "fieldname": "insights_section",
+   "fieldtype": "Section Break",
+   "idx": 27,
+   "label": "Insights"
+  },
+  {
+   "fieldname": "insights_html",
+   "fieldtype": "HTML",
+   "idx": 28,
+   "label": "Insights"
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-03 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "ZoomOps",
+ "name": "Zoom Meeting Instance",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "ZoomOps Admin",
+   "write": 1
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "ZoomOps Manager"
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "role": "ZoomOps User"
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "ZoomOps Auditor"
+  }
+ ],
+ "sort_field": "actual_start",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "topic",
+ "track_changes": 0
+}

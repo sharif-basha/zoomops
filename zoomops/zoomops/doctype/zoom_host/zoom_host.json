@@ -1,0 +1,176 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "field:zoom_user_id",
+ "creation": "2026-12-03 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "zoom_user_id",
+  "display_name",
+  "email",
+  "zoom_account",
+  "cb1",
+  "user_type",
+  "status",
+  "frappe_user",
+  "webinar_licence",
+  "first_name",
+  "last_name",
+  "last_synced_at"
+ ],
+ "fields": [
+  {
+   "fieldname": "zoom_user_id",
+   "fieldtype": "Data",
+   "idx": 1,
+   "label": "Zoom User ID",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "display_name",
+   "fieldtype": "Data",
+   "idx": 2,
+   "in_list_view": 1,
+   "label": "Name"
+  },
+  {
+   "fieldname": "email",
+   "fieldtype": "Data",
+   "idx": 3,
+   "in_list_view": 1,
+   "label": "Email",
+   "options": "Email",
+   "search_index": 1
+  },
+  {
+   "fieldname": "zoom_account",
+   "fieldtype": "Link",
+   "idx": 4,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Zoom Account",
+   "options": "Zoom Account",
+   "reqd": 1
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break",
+   "idx": 5
+  },
+  {
+   "fieldname": "user_type",
+   "fieldtype": "Select",
+   "idx": 6,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Licence",
+   "options": "Basic\nLicensed\nUnassigned\nNone\nOther"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Data",
+   "idx": 7,
+   "label": "Zoom Status",
+   "read_only": 1
+  },
+  {
+   "description": "Users mapped here can manage meetings they host.",
+   "fieldname": "frappe_user",
+   "fieldtype": "Link",
+   "idx": 8,
+   "label": "Frappe User",
+   "options": "User"
+  },
+  {
+   "description": "Tick for hosts with the Zoom Webinars add-on. Set automatically when the host already has webinars.",
+   "fieldname": "webinar_licence",
+   "fieldtype": "Check",
+   "idx": 9,
+   "label": "Has Webinar Licence"
+  },
+  {
+   "fieldname": "first_name",
+   "fieldtype": "Data",
+   "idx": 10,
+   "label": "First Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_name",
+   "fieldtype": "Data",
+   "idx": 11,
+   "label": "Last Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_synced_at",
+   "fieldtype": "Datetime",
+   "idx": 12,
+   "label": "Last Synced",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-03 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "ZoomOps",
+ "name": "Zoom Host",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "ZoomOps Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "ZoomOps Manager",
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "ZoomOps User"
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "ZoomOps Auditor"
+  }
+ ],
+ "search_fields": "email,zoom_account",
+ "show_title_field_in_link": 1,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "display_name",
+ "track_changes": 0
+}

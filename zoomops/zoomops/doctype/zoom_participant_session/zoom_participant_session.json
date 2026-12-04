@@ -1,0 +1,215 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "autoincrement",
+ "creation": "2026-12-03 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "meeting_instance",
+  "zoom_meeting",
+  "zoom_webinar",
+  "zoom_account",
+  "display_name",
+  "user_email",
+  "cb1",
+  "join_time",
+  "leave_time",
+  "duration_sec",
+  "internal_user",
+  "frappe_user",
+  "ids_section",
+  "participant_user_id",
+  "participant_uuid",
+  "registrant_id",
+  "cb2",
+  "source",
+  "session_key"
+ ],
+ "fields": [
+  {
+   "fieldname": "meeting_instance",
+   "fieldtype": "Link",
+   "idx": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Meeting Instance",
+   "options": "Zoom Meeting Instance",
+   "reqd": 1
+  },
+  {
+   "fieldname": "zoom_meeting",
+   "fieldtype": "Link",
+   "idx": 2,
+   "in_standard_filter": 1,
+   "label": "Zoom Meeting",
+   "options": "Zoom Meeting"
+  },
+  {
+   "fieldname": "zoom_webinar",
+   "fieldtype": "Link",
+   "idx": 3,
+   "in_standard_filter": 1,
+   "label": "Zoom Webinar",
+   "options": "Zoom Webinar"
+  },
+  {
+   "fieldname": "zoom_account",
+   "fieldtype": "Link",
+   "idx": 4,
+   "in_standard_filter": 1,
+   "label": "Zoom Account",
+   "options": "Zoom Account"
+  },
+  {
+   "fieldname": "display_name",
+   "fieldtype": "Data",
+   "idx": 5,
+   "in_list_view": 1,
+   "label": "Participant"
+  },
+  {
+   "fieldname": "user_email",
+   "fieldtype": "Data",
+   "idx": 6,
+   "in_list_view": 1,
+   "label": "Email",
+   "search_index": 1
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break",
+   "idx": 7
+  },
+  {
+   "fieldname": "join_time",
+   "fieldtype": "Datetime",
+   "idx": 8,
+   "in_list_view": 1,
+   "label": "Joined"
+  },
+  {
+   "fieldname": "leave_time",
+   "fieldtype": "Datetime",
+   "idx": 9,
+   "label": "Left"
+  },
+  {
+   "fieldname": "duration_sec",
+   "fieldtype": "Int",
+   "idx": 10,
+   "label": "Duration (sec)"
+  },
+  {
+   "fieldname": "internal_user",
+   "fieldtype": "Check",
+   "idx": 11,
+   "label": "Internal"
+  },
+  {
+   "fieldname": "frappe_user",
+   "fieldtype": "Link",
+   "idx": 12,
+   "label": "Frappe User",
+   "options": "User"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "ids_section",
+   "fieldtype": "Section Break",
+   "idx": 13,
+   "label": "Identifiers"
+  },
+  {
+   "fieldname": "participant_user_id",
+   "fieldtype": "Data",
+   "idx": 14,
+   "label": "Zoom Participant ID"
+  },
+  {
+   "fieldname": "participant_uuid",
+   "fieldtype": "Data",
+   "idx": 15,
+   "label": "Participant UUID"
+  },
+  {
+   "fieldname": "registrant_id",
+   "fieldtype": "Data",
+   "idx": 16,
+   "label": "Registrant ID"
+  },
+  {
+   "fieldname": "cb2",
+   "fieldtype": "Column Break",
+   "idx": 17
+  },
+  {
+   "fieldname": "source",
+   "fieldtype": "Select",
+   "idx": 18,
+   "label": "Source",
+   "options": "Webhook\nReport"
+  },
+  {
+   "fieldname": "session_key",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "idx": 19,
+   "label": "Session Key",
+   "unique": 1
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-03 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "ZoomOps",
+ "name": "Zoom Participant Session",
+ "naming_rule": "Autoincrement",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "ZoomOps Admin",
+   "write": 1
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "ZoomOps Manager"
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "role": "ZoomOps User"
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "ZoomOps Auditor"
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "display_name",
+ "track_changes": 0
+}

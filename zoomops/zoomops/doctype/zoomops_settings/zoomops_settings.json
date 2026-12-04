@@ -1,0 +1,176 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-03 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "general_section",
+  "default_timezone",
+  "internal_domains",
+  "cb_general",
+  "enable_auto_merge",
+  "allow_host_overlap",
+  "sync_section",
+  "finalize_delay_minutes",
+  "cb_sync",
+  "backfill_days",
+  "retention_section",
+  "api_log_retention_days",
+  "webhook_event_retention_days",
+  "cb_ret",
+  "participant_retention_days",
+  "audit_section",
+  "last_audit_verification",
+  "last_audit_verification_result"
+ ],
+ "fields": [
+  {
+   "fieldname": "general_section",
+   "fieldtype": "Section Break",
+   "idx": 1,
+   "label": "General"
+  },
+  {
+   "description": "IANA name, e.g. Asia/Kolkata. Blank = system time zone.",
+   "fieldname": "default_timezone",
+   "fieldtype": "Data",
+   "idx": 2,
+   "label": "Default Meeting Time Zone"
+  },
+  {
+   "description": "One domain per line. Participants with these domains are flagged as internal.",
+   "fieldname": "internal_domains",
+   "fieldtype": "Small Text",
+   "idx": 3,
+   "label": "Internal Email Domains"
+  },
+  {
+   "fieldname": "cb_general",
+   "fieldtype": "Column Break",
+   "idx": 4
+  },
+  {
+   "default": "1",
+   "description": "When both Desk and Zoom changed a meeting, merge edits to different fields automatically.",
+   "fieldname": "enable_auto_merge",
+   "fieldtype": "Check",
+   "idx": 5,
+   "label": "Auto-merge Non-conflicting Edits"
+  },
+  {
+   "default": "0",
+   "fieldname": "allow_host_overlap",
+   "fieldtype": "Check",
+   "idx": 6,
+   "label": "Allow Overlapping Meetings for a Host"
+  },
+  {
+   "fieldname": "sync_section",
+   "fieldtype": "Section Break",
+   "idx": 7,
+   "label": "Sync"
+  },
+  {
+   "default": "15",
+   "fieldname": "finalize_delay_minutes",
+   "fieldtype": "Int",
+   "idx": 8,
+   "label": "Finalize Attendance After (minutes)"
+  },
+  {
+   "fieldname": "cb_sync",
+   "fieldtype": "Column Break",
+   "idx": 9
+  },
+  {
+   "default": "2",
+   "fieldname": "backfill_days",
+   "fieldtype": "Int",
+   "idx": 10,
+   "label": "Nightly Backfill Window (days)"
+  },
+  {
+   "fieldname": "retention_section",
+   "fieldtype": "Section Break",
+   "idx": 11,
+   "label": "Retention"
+  },
+  {
+   "default": "90",
+   "fieldname": "api_log_retention_days",
+   "fieldtype": "Int",
+   "idx": 12,
+   "label": "API Log Retention (days)"
+  },
+  {
+   "default": "30",
+   "fieldname": "webhook_event_retention_days",
+   "fieldtype": "Int",
+   "idx": 13,
+   "label": "Webhook Event Retention (days)"
+  },
+  {
+   "fieldname": "cb_ret",
+   "fieldtype": "Column Break",
+   "idx": 14
+  },
+  {
+   "default": "0",
+   "description": "0 = keep forever",
+   "fieldname": "participant_retention_days",
+   "fieldtype": "Int",
+   "idx": 15,
+   "label": "Participant Data Retention (days)"
+  },
+  {
+   "fieldname": "audit_section",
+   "fieldtype": "Section Break",
+   "idx": 16,
+   "label": "Audit"
+  },
+  {
+   "fieldname": "last_audit_verification",
+   "fieldtype": "Datetime",
+   "idx": 17,
+   "label": "Last Audit Chain Verification",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_audit_verification_result",
+   "fieldtype": "Small Text",
+   "idx": 18,
+   "label": "Result",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-03 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "ZoomOps",
+ "name": "ZoomOps Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "role": "ZoomOps Admin",
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "ZoomOps Auditor"
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
