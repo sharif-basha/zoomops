@@ -10,6 +10,7 @@ Built for Frappe v15 (also targets v16). Sized for about 10 separate Zoom accoun
 | --- | --- |
 | Accounts | One `Zoom Account` per Zoom account (Server-to-Server OAuth). Encrypted secrets, cached tokens with a refresh lock, **Test Connection**, **Sync Now** |
 | Meetings | Create / edit / cancel from Desk (scheduled, recurring, instant). Double-booking check per host. **Find Free Account** across all accounts. Start, join link, invitation copy |
+| One form for both | **Zoom Meeting** holds meetings *and* webinars: pick **Type = Meeting or Webinar** at the top and only the matching fields are shown. One list, one calendar, one Live Board |
 | Webinars | Create / edit / cancel webinars (one-off and recurring). Panelists with personal join links. Registration (auto or manual approval), registrant list with **Approve / Deny** in bulk, **Add Registrant**. Registered-vs-attended and no-show rate |
 | Sync | Webhooks for near-real-time updates. Polling every 15 minutes as a safety net. Three-way merge with conflict records you resolve side by side |
 | Attendance | Live join/leave from webhooks, then replaced by Zoom's participant report. Per-meeting metrics: unique attendees, peak concurrency, minutes attended, attendance %, late joiners. Daily usage rollups |
@@ -154,11 +155,16 @@ Map Zoom hosts to Frappe users in **Zoom Host → Frappe User** (done automatica
 
 ## 6. Webinars
 
-Webinars need the **Zoom Webinars add-on licence** on the host. In ZoomOps, open each such host (**Zoom Host**) and tick **Has Webinar Licence**. It is also ticked automatically once the host has any webinar in Zoom.
+Meetings and webinars share one form: **Zoom Meeting**. Set **Type** to **Webinar** and the form shows the webinar fields (Registration, Panelists, webinar settings) and hides meeting-only ones (waiting room, join before host). Type is locked once the session exists in Zoom.
 
-- **New webinar**: ZoomOps → New Webinar. Set the time, click **Find Free Account** (it only lists hosts with a webinar licence), choose **Registration** (No Registration / Automatically Approve / Manually Approve), and add **Panelists** (name + email). Save. When synced, the form shows the attendee join link and the registration link, and each panelist row gets a personal join link.
-- **Registrants**: Registrants → View Registrants. Tick people and use **Actions → Approve in Zoom / Deny in Zoom**. Zoom emails approved people their link. **Add Registrant** registers someone manually. Registrants refresh by webhook, every 15 minutes, or with **Refresh from Zoom**.
-- **After the webinar**: the run appears under **Runs & Attendance** with the same chart as meetings. Once finalized, each registrant shows **Attended** and minutes, and the **Webinar Attendance** report shows approved vs attended and the no-show rate.
+Webinars need the **Zoom Webinars add-on licence** on the host. In ZoomOps, open each such host (**Zoom Host**) and tick **Has Webinar Licence**. It is also ticked automatically once the host has any webinar in Zoom. For webinars, the Host field and **Find Free Account** only offer licensed webinar hosts.
+
+- **New webinar**: ZoomOps → **New Webinar** (or New Meeting and set Type = Webinar). Set the time, choose **Registration** (No Registration / Automatically Approve / Manually Approve), add **Panelists** (name + email), save. When synced, the form shows the attendee join link and registration link, and each panelist row gets a personal join link.
+- **Registrants**: Registrants → View Registrants. Tick people and use **Actions → Approve in Zoom / Deny in Zoom**. **Add Registrant** registers someone manually.
+- **After the webinar**: the run appears under **Runs & Attendance**; registrants show **Attended** and minutes; the **Webinar Attendance** report shows approved vs attended and the no-show rate.
+- **Lists**: the Zoom Meeting list has **Show → Meetings / Webinars / Both** buttons and a **Type** column; the calendar has a **Type** filter.
+
+**Upgrading from a version with a separate Zoom Webinar DocType**: `bench migrate` runs a patch that moves every webinar into Zoom Meeting (new names `ZM-…`), together with panelists, registrants, attendance and conflicts, then removes the old DocType. Old audit records are left unchanged; the old → new name mapping is recorded as an audit entry "Webinars Merged into Zoom Meeting".
 
 ## 7. Day-to-day use
 
@@ -218,7 +224,9 @@ zoomops/
     ├── zoom_client.py      # the only code that calls Zoom; logs every call
     ├── meetings.py         # push to Zoom, apply from Zoom, three-way merge (meetings + webinars)
     ├── webinars.py         # panelists and registrants
-    ├── controllers.py      # shared validation for Zoom Meeting / Zoom Webinar
+    ├── controllers.py      # validation for Zoom Meeting (meetings and webinars)
+    ├── live_board.py       # data for the Zoom Live Board page
+    ├── patches/            # merge_webinars_into_meetings (upgrade from separate Zoom Webinar)
     ├── sync.py             # 15-minute reconcile, backfill
     ├── webhooks.py         # verified webhook inbox + event handlers
     ├── analytics.py        # attendance metrics, finalize, daily rollup
@@ -227,5 +235,5 @@ zoomops/
     ├── api.py              # whitelisted methods used by Desk buttons
     ├── tasks.py            # scheduler entry points
     ├── install.py, setup_desk.py
-    └── zoomops/            # module: 16 DocTypes, 5 reports
+    └── zoomops/            # module: 15 DocTypes, 5 reports, Live Board page
 ```

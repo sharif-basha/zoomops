@@ -1,7 +1,8 @@
 """Meeting and webinar lifecycle: push to Zoom, apply changes from Zoom, three-way conflict handling.
 
-Meetings and webinars share one engine. A `Kind` describes what differs between them
-(DocType, API path, type codes, settings).
+Meetings and webinars live in one DocType (Zoom Meeting) and are told apart by its
+`event_type` field. A `Kind` describes what differs between them in Zoom's API
+(API path, type codes, settings).
 """
 import json
 
@@ -67,30 +68,31 @@ MEETING = Kind(
 )
 WEBINAR = Kind(
     key="webinar",
-    doctype="Zoom Webinar",
+    doctype="Zoom Meeting",
     label="Webinar",
     api="webinars",
-    id_field="zoom_webinar_id",
-    type_field="webinar_type",
-    type_map={"Webinar": 5, "Recurring (No Fixed Time)": 6, RECURRING_FIXED: 9},
+    id_field="zoom_meeting_id",
+    type_field="meeting_type",
+    type_map={"Scheduled": 5, "Recurring (No Fixed Time)": 6, RECURRING_FIXED: 9},
     scheduled_types=(5, 9),
     recurring_fixed_code=9,
     default_type=5,
     bool_settings=["host_video", "panelists_video", "practice_session", "hd_video", "on_demand"],
-    link_field="zoom_webinar",
+    link_field="zoom_meeting",
     delete_params={"cancel_webinar_reminder": "true"},
 )
-KINDS = {"meeting": MEETING, "webinar": WEBINAR}
-KIND_BY_DOCTYPE = {MEETING.doctype: MEETING, WEBINAR.doctype: WEBINAR}
+KINDS = {"meeting": MEETING, "webinar": WEBINAR, "Meeting": MEETING, "Webinar": WEBINAR}
 
 # Backwards-compatible names
 TYPE_MAP = MEETING.type_map
 BOOL_SETTINGS = MEETING.bool_settings
 
 
-def kind_of(doc_or_doctype):
-    doctype = doc_or_doctype if isinstance(doc_or_doctype, str) else doc_or_doctype.get("doctype")
-    return KIND_BY_DOCTYPE.get(doctype, MEETING)
+def kind_of(doc_or_key):
+    """Kind for a document (by its event_type) or for a key such as 'webinar' / 'Webinar'."""
+    if isinstance(doc_or_key, str):
+        return KINDS.get(doc_or_key, MEETING)
+    return WEBINAR if (doc_or_key.get("event_type") == "Webinar") else MEETING
 
 
 # ---------------------------------------------------------------------------
@@ -372,8 +374,8 @@ def push_record(doctype, name, action="sync"):
 def _push(doctype, name, action):
     if not frappe.db.exists(doctype, name):
         return
-    kind = kind_of(doctype)
     doc = frappe.get_doc(doctype, name)
+    kind = kind_of(doc)
     if doc.sync_status in DELETED_STATES:
         return
     if doc.sync_status == "Conflict" and action != "delete":
@@ -501,7 +503,7 @@ def notify_account_admins(account, subject, doctype, name):
 def upsert_from_remote(account, obj, origin="Webhook", client=None, kind="meeting"):
     kind = KINDS[kind] if isinstance(kind, str) else kind
     zoom_id = str(obj.get("id"))
-    name = frappe.db.get_value(kind.doctype, {kind.id_field: zoom_id})
+    name = frappe.db.get_value(kind.doctype, {kind.id_field: zoom_id, "event_type": kind.label})
     remote_flat = remote_canonical(obj, kind)
 
     if name:
@@ -536,6 +538,7 @@ def upsert_from_remote(account, obj, origin="Webhook", client=None, kind="meetin
                 pass
 
     doc = frappe.new_doc(kind.doctype)
+    doc.event_type = kind.label
     doc.zoom_account = account
     doc.source = "Zoom"
     apply_remote_to_doc(doc, obj, client=client)
@@ -555,7 +558,7 @@ def upsert_meeting_from_remote(account, meeting, origin="Webhook", client=None):
 
 def mark_deleted_remotely(zoom_id, origin="Webhook", kind="meeting"):
     kind = KINDS[kind] if isinstance(kind, str) else kind
-    name = frappe.db.get_value(kind.doctype, {kind.id_field: str(zoom_id)})
+    name = frappe.db.get_value(kind.doctype, {kind.id_field: str(zoom_id), "event_type": kind.label})
     if not name:
         return
     status, account = frappe.db.get_value(kind.doctype, name, ["sync_status", "zoom_account"])
@@ -573,8 +576,8 @@ def resolve_conflict(conflict_name, resolution):
     conflict = frappe.get_doc("Zoom Sync Conflict", conflict_name)
     if conflict.status != "Open":
         frappe.throw(_("This conflict is already resolved."))
-    kind = WEBINAR if conflict.zoom_webinar else MEETING
-    doc = frappe.get_doc(kind.doctype, conflict.get(kind.link_field))
+    doc = frappe.get_doc("Zoom Meeting", conflict.zoom_meeting)
+    kind = kind_of(doc)
     client = ZoomClient(doc.zoom_account, origin="Desk")
     remote = client.get(f"/{kind.api}/{doc.get(kind.id_field)}")
 

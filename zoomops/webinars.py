@@ -49,7 +49,7 @@ def _fill_rows_from_remote(doc, remote):
 
 def push_panelists(doc, client):
     """Make Zoom's panelist list match the Desk table."""
-    webinar_id = doc.zoom_webinar_id
+    webinar_id = doc.zoom_meeting_id
     remote = _remote_panelists(client, webinar_id)
     remote_by_email = {(p.get("email") or "").lower(): p for p in remote}
     local = {(row.email or "").strip().lower(): row for row in doc.get("panelists") or [] if row.email}
@@ -63,7 +63,7 @@ def push_panelists(doc, client):
             client.delete(f"/webinars/{webinar_id}/panelists/{p['id']}")
     if to_add or to_remove:
         remote = _remote_panelists(client, webinar_id)
-        write_audit("Webinar Panelists Updated", "Zoom Webinar", doc.name, doc.zoom_account,
+        write_audit("Webinar Panelists Updated", "Zoom Meeting", doc.name, doc.zoom_account,
                     after={"added": [p["email"] for p in to_add], "removed": [p.get("email") for p in to_remove]},
                     origin="Desk")
     changed = _fill_rows_from_remote(doc, remote)
@@ -73,7 +73,7 @@ def push_panelists(doc, client):
 
 def pull_panelists(doc, client):
     """Make the Desk table match Zoom (used when Zoom is the source of the change)."""
-    remote = _remote_panelists(client, doc.zoom_webinar_id)
+    remote = _remote_panelists(client, doc.zoom_meeting_id)
     remote_sig = canonical_json(sorted([(p.get("email") or "").strip().lower(), (p.get("name") or "").strip()] for p in remote))
     if remote_sig == panelists_signature(doc):
         changed = _fill_rows_from_remote(doc, remote)
@@ -121,18 +121,18 @@ def _upsert_registrant(webinar, account, r, status):
 def update_registrant_counts(webinar):
     total = frappe.db.count("Zoom Webinar Registrant", {"zoom_webinar": webinar, "status": ["in", ["Approved", "Pending"]]})
     pending = frappe.db.count("Zoom Webinar Registrant", {"zoom_webinar": webinar, "status": "Pending"})
-    frappe.db.set_value("Zoom Webinar", webinar, {"registrants_total": total, "registrants_pending": pending}, update_modified=False)
+    frappe.db.set_value("Zoom Meeting", webinar, {"registrants_total": total, "registrants_pending": pending}, update_modified=False)
 
 
 def sync_registrants(webinar, client=None):
-    doc = frappe.get_doc("Zoom Webinar", webinar)
-    if not doc.zoom_webinar_id or doc.approval_type == "No Registration":
+    doc = frappe.get_doc("Zoom Meeting", webinar)
+    if doc.event_type != "Webinar" or not doc.zoom_meeting_id or doc.approval_type == "No Registration":
         return 0
     client = client or ZoomClient(doc.zoom_account, actor="Administrator", origin="Scheduler")
     count = 0
     for status in ("approved", "pending", "denied"):
         try:
-            rows = list(client.paginate(f"/webinars/{doc.zoom_webinar_id}/registrants", "registrants", {"status": status}))
+            rows = list(client.paginate(f"/webinars/{doc.zoom_meeting_id}/registrants", "registrants", {"status": status}))
         except ZoomAPIError:
             continue  # registration not enabled on this webinar
         for r in rows:
@@ -155,27 +155,29 @@ def update_registrant_status(registrant_names, action):
     for r in rows:
         by_webinar.setdefault(r.zoom_webinar, []).append(r)
     for webinar, regs in by_webinar.items():
-        w = frappe.get_doc("Zoom Webinar", webinar)
+        w = frappe.get_doc("Zoom Meeting", webinar)
         w.check_permission("write")
         client = ZoomClient(w.zoom_account, origin="Desk")
         for i in range(0, len(regs), 30):
             batch = regs[i:i + 30]
             client.put(
-                f"/webinars/{w.zoom_webinar_id}/registrants/status",
+                f"/webinars/{w.zoom_meeting_id}/registrants/status",
                 json_body={"action": action, "registrants": [{"id": r.registrant_id, "email": r.email} for r in batch]},
             )
         for r in regs:
             frappe.db.set_value("Zoom Webinar Registrant", r.name, "status", "Approved" if action == "approve" else "Denied")
         update_registrant_counts(webinar)
-        write_audit(f"Webinar Registrants {'Approved' if action == 'approve' else 'Denied'}", "Zoom Webinar", webinar,
+        write_audit(f"Webinar Registrants {'Approved' if action == 'approve' else 'Denied'}", "Zoom Meeting", webinar,
                     w.zoom_account, after={"emails": [r.email for r in regs]}, origin="Desk")
     return len(rows)
 
 
 def add_registrant(webinar, email, first_name, last_name=None):
-    w = frappe.get_doc("Zoom Webinar", webinar)
+    w = frappe.get_doc("Zoom Meeting", webinar)
     w.check_permission("write")
-    if not w.zoom_webinar_id:
+    if w.event_type != "Webinar":
+        frappe.throw(_("Registrants exist only for webinars."))
+    if not w.zoom_meeting_id:
         frappe.throw(_("Save the webinar and wait until it is synced with Zoom first."))
     if w.approval_type == "No Registration":
         frappe.throw(_("Registration is turned off for this webinar."))
@@ -183,18 +185,19 @@ def add_registrant(webinar, email, first_name, last_name=None):
     body = {"email": email, "first_name": first_name}
     if last_name:
         body["last_name"] = last_name
-    result = client.post(f"/webinars/{w.zoom_webinar_id}/registrants", json_body=body)
-    write_audit("Webinar Registrant Added", "Zoom Webinar", webinar, w.zoom_account, after={"email": email}, origin="Desk")
+    result = client.post(f"/webinars/{w.zoom_meeting_id}/registrants", json_body=body)
+    write_audit("Webinar Registrant Added", "Zoom Meeting", webinar, w.zoom_account, after={"email": email}, origin="Desk")
     sync_registrants(webinar, client)
     return result.get("join_url")
 
 
 def sync_upcoming_registrants(account, client):
     webinars = frappe.get_all(
-        "Zoom Webinar",
+        "Zoom Meeting",
         filters={
+            "event_type": "Webinar",
             "zoom_account": account,
-            "zoom_webinar_id": ["is", "set"],
+            "zoom_meeting_id": ["is", "set"],
             "approval_type": ["!=", "No Registration"],
             "sync_status": ["not in", ["Deleted", "Deleted Remotely"]],
             "end_time": [">", now_datetime()],

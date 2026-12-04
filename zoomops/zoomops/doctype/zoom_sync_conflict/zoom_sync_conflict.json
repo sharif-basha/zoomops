@@ -7,7 +7,6 @@
  "engine": "InnoDB",
  "field_order": [
   "zoom_meeting",
-  "zoom_webinar",
   "zoom_account",
   "status",
   "conflicting_fields",
@@ -28,21 +27,14 @@
    "fieldtype": "Link",
    "idx": 1,
    "in_list_view": 1,
-   "label": "Zoom Meeting",
-   "options": "Zoom Meeting"
-  },
-  {
-   "fieldname": "zoom_webinar",
-   "fieldtype": "Link",
-   "idx": 2,
-   "in_list_view": 1,
-   "label": "Zoom Webinar",
-   "options": "Zoom Webinar"
+   "label": "Meeting / Webinar",
+   "options": "Zoom Meeting",
+   "reqd": 1
   },
   {
    "fieldname": "zoom_account",
    "fieldtype": "Link",
-   "idx": 3,
+   "idx": 2,
    "in_standard_filter": 1,
    "label": "Zoom Account",
    "options": "Zoom Account"
@@ -51,7 +43,7 @@
    "default": "Open",
    "fieldname": "status",
    "fieldtype": "Select",
-   "idx": 4,
+   "idx": 3,
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Status",
@@ -60,19 +52,19 @@
   {
    "fieldname": "conflicting_fields",
    "fieldtype": "Small Text",
-   "idx": 5,
+   "idx": 4,
    "in_list_view": 1,
    "label": "Conflicting Fields"
   },
   {
    "fieldname": "cb1",
    "fieldtype": "Column Break",
-   "idx": 6
+   "idx": 5
   },
   {
    "fieldname": "resolution",
    "fieldtype": "Select",
-   "idx": 7,
+   "idx": 6,
    "label": "Resolution",
    "options": "\nKeep Local\nKeep Remote",
    "read_only": 1
@@ -80,7 +72,7 @@
   {
    "fieldname": "resolved_by",
    "fieldtype": "Link",
-   "idx": 8,
+   "idx": 7,
    "label": "Resolved By",
    "options": "User",
    "read_only": 1
@@ -88,33 +80,33 @@
   {
    "fieldname": "resolved_on",
    "fieldtype": "Datetime",
-   "idx": 9,
+   "idx": 8,
    "label": "Resolved On",
    "read_only": 1
   },
   {
    "fieldname": "diff_section",
    "fieldtype": "Section Break",
-   "idx": 10,
+   "idx": 9,
    "label": "Differences"
   },
   {
    "fieldname": "diff_html",
    "fieldtype": "HTML",
-   "idx": 11,
+   "idx": 10,
    "label": "Differences"
   },
   {
    "collapsible": 1,
    "fieldname": "snap_section",
    "fieldtype": "Section Break",
-   "idx": 12,
+   "idx": 11,
    "label": "Snapshots"
   },
   {
    "fieldname": "local_snapshot",
    "fieldtype": "Code",
-   "idx": 13,
+   "idx": 12,
    "label": "Desk Version",
    "options": "JSON",
    "read_only": 1
@@ -122,7 +114,7 @@
   {
    "fieldname": "remote_snapshot",
    "fieldtype": "Code",
-   "idx": 14,
+   "idx": 13,
    "label": "Zoom Version",
    "options": "JSON",
    "read_only": 1
@@ -130,7 +122,7 @@
   {
    "fieldname": "base_snapshot",
    "fieldtype": "Code",
-   "idx": 15,
+   "idx": 14,
    "label": "Last Synced Version",
    "options": "JSON",
    "read_only": 1

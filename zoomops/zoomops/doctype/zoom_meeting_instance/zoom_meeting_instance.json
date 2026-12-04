@@ -9,7 +9,6 @@
   "topic",
   "event_type",
   "zoom_meeting",
-  "zoom_webinar",
   "zoom_account",
   "host",
   "zoom_meeting_id",
@@ -57,29 +56,18 @@
    "read_only": 1
   },
   {
-   "depends_on": "eval:doc.event_type!='Webinar'",
    "fieldname": "zoom_meeting",
    "fieldtype": "Link",
    "idx": 3,
    "in_standard_filter": 1,
-   "label": "Zoom Meeting",
+   "label": "Meeting / Webinar",
    "options": "Zoom Meeting",
-   "read_only": 1
-  },
-  {
-   "depends_on": "eval:doc.event_type=='Webinar'",
-   "fieldname": "zoom_webinar",
-   "fieldtype": "Link",
-   "idx": 4,
-   "in_standard_filter": 1,
-   "label": "Zoom Webinar",
-   "options": "Zoom Webinar",
    "read_only": 1
   },
   {
    "fieldname": "zoom_account",
    "fieldtype": "Link",
-   "idx": 5,
+   "idx": 4,
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Zoom Account",
@@ -89,7 +77,7 @@
   {
    "fieldname": "host",
    "fieldtype": "Link",
-   "idx": 6,
+   "idx": 5,
    "in_standard_filter": 1,
    "label": "Host",
    "options": "Zoom Host",
@@ -98,7 +86,7 @@
   {
    "fieldname": "zoom_meeting_id",
    "fieldtype": "Data",
-   "idx": 7,
+   "idx": 6,
    "label": "Zoom ID",
    "read_only": 1,
    "search_index": 1
@@ -106,7 +94,7 @@
   {
    "fieldname": "zoom_uuid",
    "fieldtype": "Data",
-   "idx": 8,
+   "idx": 7,
    "label": "Zoom UUID",
    "read_only": 1,
    "reqd": 1,
@@ -115,12 +103,12 @@
   {
    "fieldname": "cb1",
    "fieldtype": "Column Break",
-   "idx": 9
+   "idx": 8
   },
   {
    "fieldname": "status",
    "fieldtype": "Select",
-   "idx": 10,
+   "idx": 9,
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Status",
@@ -130,7 +118,7 @@
   {
    "fieldname": "actual_start",
    "fieldtype": "Datetime",
-   "idx": 11,
+   "idx": 10,
    "in_list_view": 1,
    "label": "Actual Start",
    "read_only": 1
@@ -138,14 +126,14 @@
   {
    "fieldname": "actual_end",
    "fieldtype": "Datetime",
-   "idx": 12,
+   "idx": 11,
    "label": "Actual End",
    "read_only": 1
   },
   {
    "fieldname": "duration_min",
    "fieldtype": "Float",
-   "idx": 13,
+   "idx": 12,
    "label": "Duration (min)",
    "precision": "1",
    "read_only": 1
@@ -154,27 +142,27 @@
    "fieldname": "finalize_attempts",
    "fieldtype": "Int",
    "hidden": 1,
-   "idx": 14,
+   "idx": 13,
    "label": "Finalize Attempts",
    "read_only": 1
   },
   {
    "fieldname": "metrics_section",
    "fieldtype": "Section Break",
-   "idx": 15,
+   "idx": 14,
    "label": "Attendance Metrics"
   },
   {
    "fieldname": "participant_count",
    "fieldtype": "Int",
-   "idx": 16,
+   "idx": 15,
    "label": "Join Sessions",
    "read_only": 1
   },
   {
    "fieldname": "unique_participants",
    "fieldtype": "Int",
-   "idx": 17,
+   "idx": 16,
    "in_list_view": 1,
    "label": "Unique Participants",
    "read_only": 1
@@ -182,26 +170,26 @@
   {
    "fieldname": "peak_concurrency",
    "fieldtype": "Int",
-   "idx": 18,
+   "idx": 17,
    "label": "Peak Concurrency",
    "read_only": 1
   },
   {
    "fieldname": "late_joiners",
    "fieldtype": "Int",
-   "idx": 19,
+   "idx": 18,
    "label": "Late Joiners (>5 min)",
    "read_only": 1
   },
   {
    "fieldname": "cb2",
    "fieldtype": "Column Break",
-   "idx": 20
+   "idx": 19
   },
   {
    "fieldname": "total_participant_minutes",
    "fieldtype": "Float",
-   "idx": 21,
+   "idx": 20,
    "label": "Participant Minutes",
    "precision": "1",
    "read_only": 1
@@ -209,7 +197,7 @@
   {
    "fieldname": "avg_attendance_minutes",
    "fieldtype": "Float",
-   "idx": 22,
+   "idx": 21,
    "label": "Avg Time Attended (min)",
    "precision": "1",
    "read_only": 1
@@ -217,14 +205,14 @@
   {
    "fieldname": "avg_attendance_percent",
    "fieldtype": "Percent",
-   "idx": 23,
+   "idx": 22,
    "label": "Avg Attendance %",
    "read_only": 1
   },
   {
    "fieldname": "start_delay_minutes",
    "fieldtype": "Float",
-   "idx": 24,
+   "idx": 23,
    "label": "Start Delay (min)",
    "precision": "1",
    "read_only": 1
@@ -233,7 +221,7 @@
    "depends_on": "eval:doc.event_type=='Webinar'",
    "fieldname": "registrants_approved",
    "fieldtype": "Int",
-   "idx": 25,
+   "idx": 24,
    "label": "Approved Registrants",
    "read_only": 1
   },
@@ -241,20 +229,20 @@
    "depends_on": "eval:doc.event_type=='Webinar'",
    "fieldname": "registrants_attended",
    "fieldtype": "Int",
-   "idx": 26,
+   "idx": 25,
    "label": "Registrants Who Attended",
    "read_only": 1
   },
   {
    "fieldname": "insights_section",
    "fieldtype": "Section Break",
-   "idx": 27,
+   "idx": 26,
    "label": "Insights"
   },
   {
    "fieldname": "insights_html",
    "fieldtype": "HTML",
-   "idx": 28,
+   "idx": 27,
    "label": "Insights"
   }
  ],

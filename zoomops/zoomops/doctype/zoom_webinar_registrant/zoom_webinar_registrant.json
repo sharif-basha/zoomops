@@ -29,8 +29,8 @@
    "idx": 1,
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "label": "Zoom Webinar",
-   "options": "Zoom Webinar",
+   "label": "Webinar",
+   "options": "Zoom Meeting",
    "reqd": 1
   },
   {

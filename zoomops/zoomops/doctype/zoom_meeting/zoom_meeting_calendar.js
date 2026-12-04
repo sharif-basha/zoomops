@@ -8,6 +8,12 @@ frappe.views.calendar["Zoom Meeting"] = {
 	},
 	filters: [
 		{
+			fieldtype: "Select",
+			fieldname: "event_type",
+			options: "\nMeeting\nWebinar",
+			label: __("Type"),
+		},
+		{
 			fieldtype: "Link",
 			fieldname: "zoom_account",
 			options: "Zoom Account",

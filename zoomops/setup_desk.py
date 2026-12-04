@@ -10,6 +10,7 @@ NUMBER_CARDS = [
         "label": "Zoom Meetings Today",
         "document_type": "Zoom Meeting",
         "filters": [
+            ["Zoom Meeting", "event_type", "=", "Meeting", False],
             ["Zoom Meeting", "start_time", "Timespan", "today", False],
             ["Zoom Meeting", "sync_status", "not in", ["Deleted", "Deleted Remotely"], False],
         ],
@@ -17,10 +18,11 @@ NUMBER_CARDS = [
     },
     {
         "label": "Zoom Webinars Today",
-        "document_type": "Zoom Webinar",
+        "document_type": "Zoom Meeting",
         "filters": [
-            ["Zoom Webinar", "start_time", "Timespan", "today", False],
-            ["Zoom Webinar", "sync_status", "not in", ["Deleted", "Deleted Remotely"], False],
+            ["Zoom Meeting", "event_type", "=", "Webinar", False],
+            ["Zoom Meeting", "start_time", "Timespan", "today", False],
+            ["Zoom Meeting", "sync_status", "not in", ["Deleted", "Deleted Remotely"], False],
         ],
         "color": "#7575FF",
     },
@@ -66,12 +68,11 @@ CHARTS = [
 
 SHORTCUTS = [
     {"label": "Live Board", "type": "Page", "link_to": "zoom-live-board", "color": "Red"},
-    {"label": "New Meeting", "type": "URL", "url": "/app/zoom-meeting/new", "color": "Blue"},
-    {"label": "Meetings", "type": "DocType", "link_to": "Zoom Meeting", "doc_view": "List", "color": "Grey"},
-    {"label": "Meeting Calendar", "type": "DocType", "link_to": "Zoom Meeting", "doc_view": "Calendar", "color": "Grey"},
-    {"label": "New Webinar", "type": "URL", "url": "/app/zoom-webinar/new", "color": "Purple"},
-    {"label": "Webinars", "type": "DocType", "link_to": "Zoom Webinar", "doc_view": "List", "color": "Grey"},
-    {"label": "Webinar Calendar", "type": "DocType", "link_to": "Zoom Webinar", "doc_view": "Calendar", "color": "Grey"},
+    {"label": "New Meeting", "type": "URL", "url": "/app/zoom-meeting/new?event_type=Meeting", "color": "Blue"},
+    {"label": "Meetings & Webinars", "type": "DocType", "link_to": "Zoom Meeting", "doc_view": "List", "color": "Grey"},
+    {"label": "Calendar", "type": "DocType", "link_to": "Zoom Meeting", "doc_view": "Calendar", "color": "Grey"},
+    {"label": "New Webinar", "type": "URL", "url": "/app/zoom-meeting/new?event_type=Webinar", "color": "Purple"},
+    {"label": "Webinars", "type": "URL", "url": "/app/zoom-meeting?event_type=Webinar", "color": "Grey"},
     {"label": "Meeting Instances", "type": "DocType", "link_to": "Zoom Meeting Instance", "doc_view": "List", "color": "Grey"},
 ]
 
@@ -84,8 +85,7 @@ CARDS = [
         ("DocType", "Zoom Sync Conflict"),
     ]),
     ("Webinars", [
-        ("DocType", "Zoom Webinar"),
-        ("DocType", "Zoom Webinar Registrant"),
+        ("DocType", "Zoom Webinar Registrant", "Webinar Registrants"),
         ("Report", "Webinar Attendance"),
     ]),
     ("Attendance & Usage", [

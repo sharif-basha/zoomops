@@ -137,7 +137,6 @@ def finalize_instance(instance_name):
                     "doctype": "Zoom Participant Session",
                     "meeting_instance": instance_name,
                     "zoom_meeting": inst.zoom_meeting,
-                    "zoom_webinar": inst.zoom_webinar,
                     "zoom_account": inst.zoom_account,
                     "display_name": r.get("name"),
                     "user_email": email,
@@ -161,21 +160,21 @@ def finalize_instance(instance_name):
         {"finalize_attempts": attempts, "status": "Finalized" if done else "Ended"},
     )
     compute_instance_metrics(instance_name)
-    if inst.event_type == "Webinar" and inst.zoom_webinar:
+    if inst.event_type == "Webinar" and inst.zoom_meeting:
         if done:
             try:
                 from zoomops.webinars import sync_registrants
 
-                sync_registrants(inst.zoom_webinar, client)
+                sync_registrants(inst.zoom_meeting, client)
             except ZoomError:
                 pass
-        update_registrant_attendance(inst.zoom_webinar)
+        update_registrant_attendance(inst.zoom_meeting)
     frappe.db.commit()
 
 
 def update_registrant_attendance(webinar):
     """Mark which registrants attended (matched by email) across all runs of a webinar."""
-    instances = frappe.get_all("Zoom Meeting Instance", filters={"zoom_webinar": webinar},
+    instances = frappe.get_all("Zoom Meeting Instance", filters={"zoom_meeting": webinar},
                                fields=["name", "actual_start", "actual_end"])
     minutes_by_email = defaultdict(float)
     for inst in instances:

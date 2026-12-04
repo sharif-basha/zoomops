@@ -144,7 +144,7 @@ def get_or_create_instance(account, obj, kind=MEETING):
     if name:
         return name
     zoom_id = str(obj.get("id") or "")
-    parent = frappe.db.get_value(kind.doctype, {kind.id_field: zoom_id}, ["name", "host"], as_dict=True) if zoom_id else None
+    parent = frappe.db.get_value(kind.doctype, {kind.id_field: zoom_id, "event_type": kind.label}, ["name", "host"], as_dict=True) if zoom_id else None
     host = parent.host if parent else (obj.get("host_id") if frappe.db.exists("Zoom Host", obj.get("host_id") or "") else None)
     doc = frappe.get_doc(
         {
@@ -167,7 +167,7 @@ def get_or_create_instance(account, obj, kind=MEETING):
 def _set_parent_status(kind, obj, status):
     zoom_id = str(obj.get("id") or "")
     if zoom_id:
-        name = frappe.db.get_value(kind.doctype, {kind.id_field: zoom_id})
+        name = frappe.db.get_value(kind.doctype, {kind.id_field: zoom_id, "event_type": kind.label})
         if name:
             frappe.db.set_value(kind.doctype, name, "zoom_status", status, update_modified=False)
 
@@ -211,13 +211,12 @@ def on_participant_joined(account, obj, body):
     if frappe.db.exists("Zoom Participant Session", {"session_key": key}):
         return
     email = p.get("email")
-    inst = frappe.db.get_value("Zoom Meeting Instance", name, ["zoom_meeting", "zoom_webinar"], as_dict=True)
+    inst = frappe.db.get_value("Zoom Meeting Instance", name, ["zoom_meeting"], as_dict=True)
     frappe.get_doc(
         {
             "doctype": "Zoom Participant Session",
             "meeting_instance": name,
             "zoom_meeting": inst.zoom_meeting,
-            "zoom_webinar": inst.zoom_webinar,
             "zoom_account": account,
             "display_name": p.get("user_name"),
             "user_email": email,
@@ -285,7 +284,7 @@ def on_recording_completed(account, obj, body):
 def on_registration(account, obj, body):
     from zoomops.webinars import sync_registrants
 
-    name = frappe.db.get_value("Zoom Webinar", {"zoom_webinar_id": str(obj.get("id") or "")})
+    name = frappe.db.get_value("Zoom Meeting", {"zoom_meeting_id": str(obj.get("id") or ""), "event_type": "Webinar"})
     if name:
         sync_registrants(name, _client(account))
 

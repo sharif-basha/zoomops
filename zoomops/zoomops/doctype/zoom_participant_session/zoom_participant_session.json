@@ -8,7 +8,6 @@
  "field_order": [
   "meeting_instance",
   "zoom_meeting",
-  "zoom_webinar",
   "zoom_account",
   "display_name",
   "user_email",
@@ -42,21 +41,13 @@
    "fieldtype": "Link",
    "idx": 2,
    "in_standard_filter": 1,
-   "label": "Zoom Meeting",
+   "label": "Meeting / Webinar",
    "options": "Zoom Meeting"
-  },
-  {
-   "fieldname": "zoom_webinar",
-   "fieldtype": "Link",
-   "idx": 3,
-   "in_standard_filter": 1,
-   "label": "Zoom Webinar",
-   "options": "Zoom Webinar"
   },
   {
    "fieldname": "zoom_account",
    "fieldtype": "Link",
-   "idx": 4,
+   "idx": 3,
    "in_standard_filter": 1,
    "label": "Zoom Account",
    "options": "Zoom Account"
@@ -64,14 +55,14 @@
   {
    "fieldname": "display_name",
    "fieldtype": "Data",
-   "idx": 5,
+   "idx": 4,
    "in_list_view": 1,
    "label": "Participant"
   },
   {
    "fieldname": "user_email",
    "fieldtype": "Data",
-   "idx": 6,
+   "idx": 5,
    "in_list_view": 1,
    "label": "Email",
    "search_index": 1
@@ -79,37 +70,37 @@
   {
    "fieldname": "cb1",
    "fieldtype": "Column Break",
-   "idx": 7
+   "idx": 6
   },
   {
    "fieldname": "join_time",
    "fieldtype": "Datetime",
-   "idx": 8,
+   "idx": 7,
    "in_list_view": 1,
    "label": "Joined"
   },
   {
    "fieldname": "leave_time",
    "fieldtype": "Datetime",
-   "idx": 9,
+   "idx": 8,
    "label": "Left"
   },
   {
    "fieldname": "duration_sec",
    "fieldtype": "Int",
-   "idx": 10,
+   "idx": 9,
    "label": "Duration (sec)"
   },
   {
    "fieldname": "internal_user",
    "fieldtype": "Check",
-   "idx": 11,
+   "idx": 10,
    "label": "Internal"
   },
   {
    "fieldname": "frappe_user",
    "fieldtype": "Link",
-   "idx": 12,
+   "idx": 11,
    "label": "Frappe User",
    "options": "User"
   },
@@ -117,36 +108,36 @@
    "collapsible": 1,
    "fieldname": "ids_section",
    "fieldtype": "Section Break",
-   "idx": 13,
+   "idx": 12,
    "label": "Identifiers"
   },
   {
    "fieldname": "participant_user_id",
    "fieldtype": "Data",
-   "idx": 14,
+   "idx": 13,
    "label": "Zoom Participant ID"
   },
   {
    "fieldname": "participant_uuid",
    "fieldtype": "Data",
-   "idx": 15,
+   "idx": 14,
    "label": "Participant UUID"
   },
   {
    "fieldname": "registrant_id",
    "fieldtype": "Data",
-   "idx": 16,
+   "idx": 15,
    "label": "Registrant ID"
   },
   {
    "fieldname": "cb2",
    "fieldtype": "Column Break",
-   "idx": 17
+   "idx": 16
   },
   {
    "fieldname": "source",
    "fieldtype": "Select",
-   "idx": 18,
+   "idx": 17,
    "label": "Source",
    "options": "Webhook\nReport"
   },
@@ -154,7 +145,7 @@
    "fieldname": "session_key",
    "fieldtype": "Data",
    "hidden": 1,
-   "idx": 19,
+   "idx": 18,
    "label": "Session Key",
    "unique": 1
   }

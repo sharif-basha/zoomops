@@ -11,7 +11,7 @@ from zoomops.exceptions import ZoomError
 from zoomops.meetings import DELETED_STATES, enqueue_push, kind_of
 from zoomops.zoom_client import ZoomClient
 
-EVENT_DOCTYPES = ("Zoom Meeting", "Zoom Webinar")
+EVENT_DOCTYPES = ("Zoom Meeting",)
 
 
 def _throw_zoom(e):
@@ -85,7 +85,7 @@ def cancel_meeting(meeting, doctype="Zoom Meeting"):
     if doc.sync_status in DELETED_STATES:
         frappe.throw(_("This is already cancelled."))
     frappe.db.set_value(doctype, meeting, {"pending_action": "Delete", "sync_status": "Pending"}, update_modified=False)
-    write_audit(f"{kind_of(doctype).label} Cancellation Requested", doctype, meeting, doc.zoom_account, origin="Desk")
+    write_audit(f"{kind_of(doc).label} Cancellation Requested", doctype, meeting, doc.zoom_account, origin="Desk")
     enqueue_push(meeting, action="delete", doctype=doctype)
     return True
 
@@ -93,7 +93,7 @@ def cancel_meeting(meeting, doctype="Zoom Meeting"):
 @frappe.whitelist()
 def get_start_url(meeting, doctype="Zoom Meeting"):
     doc = _event_doc(doctype, meeting)
-    kind = kind_of(doctype)
+    kind = kind_of(doc)
     zoom_id = doc.get(kind.id_field)
     if not zoom_id:
         frappe.throw(_("This has not been created in Zoom yet."))
@@ -110,6 +110,8 @@ def get_invitation(meeting):
     doc = _event_doc("Zoom Meeting", meeting, "read")
     if not doc.zoom_meeting_id:
         frappe.throw(_("This meeting has not been created in Zoom yet."))
+    if doc.event_type == "Webinar":
+        return doc.registration_url or doc.join_url
     try:
         data = ZoomClient(doc.zoom_account, origin="Desk").get(f"/meetings/{doc.zoom_meeting_id}/invitation")
     except ZoomError as e:
@@ -124,7 +126,7 @@ def get_availability(start_time, duration=60, exclude=None, kind="meeting"):
 
     start = get_datetime(start_time)
     end = add_to_date(start, minutes=cint(duration) or 60)
-    exclude_doctype = "Zoom Webinar" if kind == "webinar" else "Zoom Meeting"
+    exclude_doctype = "Zoom Meeting"
     accounts = frappe.get_list("Zoom Account", filters={"enabled": 1}, pluck="name", order_by="name asc")
     result = []
     for account in accounts:
@@ -151,7 +153,7 @@ def get_availability(start_time, duration=60, exclude=None, kind="meeting"):
 def sync_webinar_registrants(webinar):
     from zoomops.webinars import sync_registrants
 
-    doc = _event_doc("Zoom Webinar", webinar, "read")
+    doc = _event_doc("Zoom Meeting", webinar, "read")
     try:
         count = sync_registrants(webinar, ZoomClient(doc.zoom_account, origin="Desk"))
     except ZoomError as e:
@@ -188,10 +190,7 @@ def resolve_conflict(conflict, resolution):
 
     c = frappe.get_doc("Zoom Sync Conflict", conflict)
     c.check_permission("write")
-    if c.zoom_webinar:
-        frappe.get_doc("Zoom Webinar", c.zoom_webinar).check_permission("write")
-    else:
-        frappe.get_doc("Zoom Meeting", c.zoom_meeting).check_permission("write")
+    frappe.get_doc("Zoom Meeting", c.zoom_meeting).check_permission("write")
     try:
         return _resolve(conflict, resolution)
     except ZoomError as e:

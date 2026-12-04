@@ -1,4 +1,4 @@
-"""Shared document logic for Zoom Meeting and Zoom Webinar."""
+"""Document logic for Zoom Meeting (meetings and webinars)."""
 import frappe
 from frappe import _
 from frappe.utils import add_to_date, cint, get_datetime, get_system_timezone, now_datetime
@@ -7,7 +7,7 @@ from zoomops.audit import write_audit
 from zoomops.meetings import DELETED_STATES, RECURRING_FIXED, enqueue_push, kind_of, local_canonical
 from zoomops.utils import json_loads
 
-EVENT_TABLES = ("Zoom Meeting", "Zoom Webinar")
+EVENT_TABLES = ("Zoom Meeting",)
 
 
 def _origin():
@@ -30,12 +30,13 @@ def find_host_clash(host, start, end, exclude_doctype=None, exclude_name=None):
         )
         if rows:
             rows[0]["doctype"] = doctype
+            rows[0]["kind"] = frappe.db.get_value(doctype, rows[0].name, "event_type") or "Meeting"
             return rows[0]
     return None
 
 
 class ZoomEventController:
-    """Mixin used by the ZoomMeeting and ZoomWebinar Document classes."""
+    """Mixin used by the ZoomMeeting Document class."""
 
     def validate(self):
         self.set_end_time()
@@ -104,7 +105,7 @@ class ZoomEventController:
             frappe.throw(
                 _("Host is already booked: {0} {1} ({2}) overlaps this time. Pick another account with "
                   "<b>Find Free Account</b>, change the time, or tick <b>Allow Overlap</b>.").format(
-                    _(clash.doctype.replace("Zoom ", "")), frappe.bold(clash.topic), clash.start_time
+                    _(clash.kind), frappe.bold(clash.topic), clash.start_time
                 ),
                 title=_("Double booking"),
             )

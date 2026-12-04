@@ -4,7 +4,7 @@ from datetime import datetime, time, timedelta
 import frappe
 from frappe.utils import cint, get_datetime, getdate, now_datetime
 
-EVENT_DOCTYPES = (("Zoom Meeting", "Meeting", "zoom_meeting"), ("Zoom Webinar", "Webinar", "zoom_webinar"))
+EVENT_DOCTYPE = "Zoom Meeting"
 
 
 def _minutes(dt, day_start):
@@ -38,7 +38,7 @@ def get_live_board(date=None):
         filters=[["zoom_account", "in", names], ["actual_start", "<", day_end]],
         or_filters=[["status", "=", "Live"], ["actual_start", ">=", day_start]],
         fields=["name", "topic", "event_type", "zoom_account", "host", "status", "actual_start", "actual_end",
-                "zoom_meeting", "zoom_webinar", "unique_participants", "peak_concurrency"],
+                "zoom_meeting", "unique_participants", "peak_concurrency"],
         limit_page_length=0,
     )
     live_ids = [i.name for i in instances if i.status == "Live"]
@@ -52,13 +52,14 @@ def get_live_board(date=None):
             live_counts[row.meeting_instance] = row.n
     runs_by_parent = {}
     for inst in instances:
-        parent = inst.zoom_meeting or inst.zoom_webinar
+        parent = inst.zoom_meeting
         if parent:
             runs_by_parent.setdefault(parent, []).append(inst)
 
     # Scheduled meetings and webinars for the day (plus ones still running into it)
     events = []
-    for doctype, label, _link in EVENT_DOCTYPES:
+    doctype = EVENT_DOCTYPE
+    if True:
         rows = frappe.get_list(
             doctype,
             filters=[
@@ -67,7 +68,7 @@ def get_live_board(date=None):
                 ["start_time", "<", day_end],
                 ["end_time", ">", day_start],
             ],
-            fields=["name", "topic", "zoom_account", "host", "start_time", "end_time", "duration", "join_url", "sync_status"],
+            fields=["name", "event_type", "topic", "zoom_account", "host", "start_time", "end_time", "duration", "join_url", "sync_status"],
             order_by="start_time asc",
             limit_page_length=0,
         )
@@ -89,7 +90,7 @@ def get_live_board(date=None):
             events.append({
                 "doctype": doctype,
                 "name": r.name,
-                "kind": label,
+                "kind": r.event_type or "Meeting",
                 "topic": r.topic,
                 "account": r.zoom_account,
                 "host": hosts.get(r.host, r.host),
@@ -109,7 +110,7 @@ def get_live_board(date=None):
     # Instant / unscheduled meetings that are live but have no scheduled record for the day
     scheduled_names = {e["name"] for e in events}
     for inst in instances:
-        if inst.status != "Live" or (inst.zoom_meeting or inst.zoom_webinar) in scheduled_names:
+        if inst.status != "Live" or inst.zoom_meeting in scheduled_names:
             continue
         start = get_datetime(inst.actual_start)
         events.append({

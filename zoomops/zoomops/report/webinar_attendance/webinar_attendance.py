@@ -9,7 +9,7 @@ def execute(filters=None):
     filters = frappe._dict(filters or {})
     columns = [
         {"label": _("Run"), "fieldname": "name", "fieldtype": "Link", "options": "Zoom Meeting Instance", "width": 110},
-        {"label": _("Webinar"), "fieldname": "zoom_webinar", "fieldtype": "Link", "options": "Zoom Webinar", "width": 110},
+        {"label": _("Webinar"), "fieldname": "zoom_meeting", "fieldtype": "Link", "options": "Zoom Meeting", "width": 110},
         {"label": _("Topic"), "fieldname": "topic", "fieldtype": "Data", "width": 220},
         {"label": _("Account"), "fieldname": "zoom_account", "fieldtype": "Link", "options": "Zoom Account", "width": 130},
         {"label": _("Started"), "fieldname": "actual_start", "fieldtype": "Datetime", "width": 160},
@@ -27,13 +27,13 @@ def execute(filters=None):
         ["actual_start", ">=", datetime.combine(getdate(filters.from_date), time.min)],
         ["actual_start", "<=", datetime.combine(getdate(filters.to_date), time.max)],
     ]
-    for key in ("zoom_account", "zoom_webinar"):
+    for key in ("zoom_account", "zoom_meeting"):
         if filters.get(key):
             conditions.append([key, "=", filters.get(key)])
     rows = frappe.get_list(
         "Zoom Meeting Instance",
         filters=conditions,
-        fields=["name", "zoom_webinar", "topic", "zoom_account", "actual_start", "duration_min",
+        fields=["name", "zoom_meeting", "topic", "zoom_account", "actual_start", "duration_min",
                 "registrants_approved", "registrants_attended", "unique_participants", "peak_concurrency",
                 "avg_attendance_minutes", "avg_attendance_percent"],
         order_by="actual_start desc",

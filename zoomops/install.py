@@ -35,8 +35,7 @@ def add_indexes():
     frappe.db.add_index("Zoom Participant Session", ["meeting_instance", "join_time"])
     frappe.db.add_index("Zoom Webhook Event", ["status", "received_at"])
     frappe.db.add_index("Zoom API Log", ["zoom_account", "creation"])
-    frappe.db.add_index("Zoom Webinar", ["host", "start_time"])
-    frappe.db.add_index("Zoom Meeting Instance", ["zoom_webinar"])
+    frappe.db.add_index("Zoom Meeting Instance", ["zoom_meeting"])
     frappe.db.add_index("Zoom Webinar Registrant", ["zoom_webinar", "status"])
 
 

@@ -27,32 +27,12 @@ def _meeting_names_sql(u):
            or m.zoom_account in {_admin_accounts_sql(u)})"""
 
 
-def _webinar_names_sql(u):
-    return f"""(select w.name from `tabZoom Webinar` w
-        where w.owner = {u}
-           or w.host in (select h.name from `tabZoom Host` h where h.frappe_user = {u})
-           or w.zoom_account in {_admin_accounts_sql(u)})"""
-
-
-def _own_event_condition(table, u):
-    return f"""(`tab{table}`.owner = {u}
-        or `tab{table}`.host in (select h.name from `tabZoom Host` h where h.frappe_user = {u})
-        or `tab{table}`.zoom_account in {_admin_accounts_sql(u)})"""
-
-
-def webinar_query(user=None, **kwargs):
-    user = user or frappe.session.user
-    if not _is_restricted(user):
-        return ""
-    return _own_event_condition("Zoom Webinar", frappe.db.escape(user))
-
-
 def registrant_query(user=None, **kwargs):
     user = user or frappe.session.user
     if not _is_restricted(user):
         return ""
     u = frappe.db.escape(user)
-    return f"(`tabZoom Webinar Registrant`.zoom_webinar in {_webinar_names_sql(u)})"
+    return f"(`tabZoom Webinar Registrant`.zoom_webinar in {_meeting_names_sql(u)})"
 
 
 def meeting_query(user=None, **kwargs):
@@ -71,7 +51,6 @@ def instance_query(user=None, **kwargs):
         return ""
     u = frappe.db.escape(user)
     return f"""(`tabZoom Meeting Instance`.zoom_meeting in {_meeting_names_sql(u)}
-        or `tabZoom Meeting Instance`.zoom_webinar in {_webinar_names_sql(u)}
         or `tabZoom Meeting Instance`.zoom_account in {_admin_accounts_sql(u)})"""
 
 
@@ -82,7 +61,6 @@ def session_query(user=None, **kwargs):
     u = frappe.db.escape(user)
     return f"""(`tabZoom Participant Session`.frappe_user = {u}
         or `tabZoom Participant Session`.zoom_meeting in {_meeting_names_sql(u)}
-        or `tabZoom Participant Session`.zoom_webinar in {_webinar_names_sql(u)}
         or `tabZoom Participant Session`.zoom_account in {_admin_accounts_sql(u)})"""
 
 
@@ -131,9 +109,7 @@ def instance_has_permission(doc, ptype=None, user=None, **kwargs):
     user = user or frappe.session.user
     if not _is_restricted(user):
         return True
-    return (_can_access_meeting(doc.zoom_meeting, user)
-            or _can_access_meeting(doc.get("zoom_webinar"), user, doctype="Zoom Webinar")
-            or _account_admin(doc.zoom_account, user))
+    return _can_access_meeting(doc.zoom_meeting, user) or _account_admin(doc.zoom_account, user)
 
 
 def session_has_permission(doc, ptype=None, user=None, **kwargs):
@@ -142,16 +118,12 @@ def session_has_permission(doc, ptype=None, user=None, **kwargs):
         return True
     if doc.frappe_user == user:
         return True
-    return (_can_access_meeting(doc.zoom_meeting, user)
-            or _can_access_meeting(doc.get("zoom_webinar"), user, doctype="Zoom Webinar")
-            or _account_admin(doc.zoom_account, user))
+    return _can_access_meeting(doc.zoom_meeting, user) or _account_admin(doc.zoom_account, user)
 
 
 def registrant_has_permission(doc, ptype=None, user=None, **kwargs):
     user = user or frappe.session.user
     if not _is_restricted(user):
         return True
-    return _can_access_meeting(doc.zoom_webinar, user, ptype, doctype="Zoom Webinar")
+    return _can_access_meeting(doc.zoom_webinar, user, ptype)
 
-
-webinar_has_permission = meeting_has_permission

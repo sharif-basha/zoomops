@@ -46,7 +46,8 @@ def _sync_host_events(client, account, host, kind, params, problems):
     for item in remote_list:
         zoom_id = str(item.get("id"))
         seen.add(zoom_id)
-        local = frappe.db.get_value(kind.doctype, {kind.id_field: zoom_id}, ["name", "topic", "duration", "start_time"], as_dict=True)
+        local = frappe.db.get_value(kind.doctype, {kind.id_field: zoom_id, "event_type": kind.label},
+                                    ["name", "topic", "duration", "start_time"], as_dict=True)
         if local and not _differs(local, item):
             continue
         try:
@@ -61,6 +62,7 @@ def _sync_host_events(client, account, host, kind, params, problems):
     missing = frappe.get_all(
         kind.doctype,
         filters={
+            "event_type": kind.label,
             "zoom_account": account,
             "host": host,
             "sync_status": "Synced",
@@ -126,6 +128,7 @@ def _backfill_kind(client, account, kind, days):
     rows = frappe.get_all(
         kind.doctype,
         filters={
+            "event_type": kind.label,
             "zoom_account": account,
             kind.id_field: ["is", "set"],
             "start_time": ["between", [add_days(now_datetime(), -days), now_datetime()]],

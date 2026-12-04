@@ -25,8 +25,8 @@ def execute(filters=None):
         order_by="name asc",
     )
     for a in accounts:
-        a.pending = sum(frappe.db.count(dt, {"zoom_account": a.name, "sync_status": "Pending"}) for dt in ("Zoom Meeting", "Zoom Webinar"))
-        a.failed = sum(frappe.db.count(dt, {"zoom_account": a.name, "sync_status": "Failed"}) for dt in ("Zoom Meeting", "Zoom Webinar"))
+        a.pending = sum(frappe.db.count(dt, {"zoom_account": a.name, "sync_status": "Pending"}) for dt in ("Zoom Meeting",))
+        a.failed = sum(frappe.db.count(dt, {"zoom_account": a.name, "sync_status": "Failed"}) for dt in ("Zoom Meeting",))
         a.conflicts = frappe.db.count("Zoom Sync Conflict", {"zoom_account": a.name, "status": "Open"})
         last = frappe.db.sql("select max(received_at) from `tabZoom Webhook Event` where zoom_account = %s", a.name)
         a.last_webhook = last[0][0] if last else None

@@ -39,7 +39,6 @@ permission_query_conditions = {
     "Zoom Meeting Instance": "zoomops.permissions.instance_query",
     "Zoom Participant Session": "zoomops.permissions.session_query",
     "Zoom Recording": "zoomops.permissions.recording_query",
-    "Zoom Webinar": "zoomops.permissions.webinar_query",
     "Zoom Webinar Registrant": "zoomops.permissions.registrant_query",
 }
 
@@ -47,6 +46,5 @@ has_permission = {
     "Zoom Meeting": "zoomops.permissions.meeting_has_permission",
     "Zoom Meeting Instance": "zoomops.permissions.instance_has_permission",
     "Zoom Participant Session": "zoomops.permissions.session_has_permission",
-    "Zoom Webinar": "zoomops.permissions.webinar_has_permission",
     "Zoom Webinar Registrant": "zoomops.permissions.registrant_has_permission",
 }

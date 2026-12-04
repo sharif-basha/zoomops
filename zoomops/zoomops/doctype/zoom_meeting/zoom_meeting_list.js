@@ -1,5 +1,5 @@
 frappe.listview_settings["Zoom Meeting"] = {
-	add_fields: ["sync_status", "start_time", "zoom_account"],
+	add_fields: ["sync_status", "start_time", "zoom_account", "event_type", "registrants_pending"],
 	get_indicator(doc) {
 		const map = {
 			Pending: ["Pending", "orange"],
@@ -12,9 +12,21 @@ frappe.listview_settings["Zoom Meeting"] = {
 		const [label, color] = map[doc.sync_status] || [doc.sync_status, "gray"];
 		return [__(label), color, `sync_status,=,${doc.sync_status}`];
 	},
+	formatters: {
+		event_type(value) {
+			const color = value === "Webinar" ? "purple" : "blue";
+			return `<span class="indicator-pill ${color}">${__(value || "Meeting")}</span>`;
+		},
+	},
 	onload(listview) {
-		listview.page.add_inner_button(__("Calendar"), () =>
-			frappe.set_route("List", "Zoom Meeting", "Calendar")
-		);
+		const show = (type) => {
+			listview.filter_area.remove("event_type");
+			if (type) listview.filter_area.add([[listview.doctype, "event_type", "=", type]]);
+		};
+		listview.page.add_inner_button(__("Meetings"), () => show("Meeting"), __("Show"));
+		listview.page.add_inner_button(__("Webinars"), () => show("Webinar"), __("Show"));
+		listview.page.add_inner_button(__("Both"), () => show(null), __("Show"));
+		listview.page.add_inner_button(__("Calendar"), () => frappe.set_route("List", "Zoom Meeting", "Calendar"));
+		listview.page.add_inner_button(__("Live Board"), () => frappe.set_route("zoom-live-board"));
 	},
 };

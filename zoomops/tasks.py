@@ -27,7 +27,7 @@ def retry_pending_meetings():
     from zoomops.meetings import enqueue_push
 
     cutoff = add_to_date(now_datetime(), minutes=-2)
-    for doctype in ("Zoom Meeting", "Zoom Webinar"):
+    for doctype in ("Zoom Meeting",):
         pending = frappe.get_all(
             doctype,
             filters={"sync_status": "Pending", "modified": ["<", cutoff]},

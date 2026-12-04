@@ -15,6 +15,12 @@ frappe.query_reports["Webinar Attendance"] = {
 			reqd: 1,
 		},
 		{ fieldname: "zoom_account", label: __("Zoom Account"), fieldtype: "Link", options: "Zoom Account" },
-		{ fieldname: "zoom_webinar", label: __("Zoom Webinar"), fieldtype: "Link", options: "Zoom Webinar" },
+		{
+			fieldname: "zoom_meeting",
+			label: __("Webinar"),
+			fieldtype: "Link",
+			options: "Zoom Meeting",
+			get_query: () => ({ filters: { event_type: "Webinar" } }),
+		},
 	],
 };
