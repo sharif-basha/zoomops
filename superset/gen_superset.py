@@ -12,6 +12,9 @@ import zipfile
 import yaml
 
 OUT = sys.argv[1]
+# Optional 2nd argument: SQLAlchemy URI of your ClickHouse (password part is replaced by Superset's prompt)
+URI = sys.argv[2] if len(sys.argv) > 2 else "clickhousedb://default:XXXXXXXXXX@clickhouse-host:8123/erp_warehouse"
+ZIP_NAME = sys.argv[3] if len(sys.argv) > 3 else "zoomops_superset_dashboard.zip"
 ROOT = "zoomops_superset_dashboard"
 NS = uuid.UUID("5b0e1f8e-6d1c-4a52-9a0c-2c7b4d3f2a10")  # stable uuids => re-import updates instead of duplicating
 
@@ -35,7 +38,7 @@ put("metadata.yaml", {"version": "1.0.0", "type": "Dashboard", "timestamp": TS})
 put("databases/ZoomOps_ClickHouse.yaml", {
     "database_name": "ZoomOps ClickHouse",
     # Edit host / port / database after import (Settings -> Database Connections)
-    "sqlalchemy_uri": "clickhousedb://default:XXXXXXXXXX@clickhouse-host:8123/erp_warehouse",
+    "sqlalchemy_uri": URI,
     "cache_timeout": None,
     "expose_in_sqllab": True,
     "allow_run_async": False,
@@ -520,7 +523,7 @@ put("dashboards/Zoom_Analytics_1.yaml", {
 })
 
 os.makedirs(OUT, exist_ok=True)
-zpath = os.path.join(OUT, "zoomops_superset_dashboard.zip")
+zpath = os.path.join(OUT, ZIP_NAME)
 with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
     for path, text in sorted(files.items()):
         z.writestr(path, text)
