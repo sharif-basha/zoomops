@@ -23,7 +23,10 @@ def uid(name):
     return str(uuid.uuid5(NS, name))
 
 
-DB_UUID = uid("database")
+# Bind to an existing Superset connection: set ZOOMOPS_DB_UUID / ZOOMOPS_DB_NAME / ZOOMOPS_SCHEMA
+DB_UUID = os.environ.get("ZOOMOPS_DB_UUID") or uid("database")
+DB_NAME = os.environ.get("ZOOMOPS_DB_NAME") or "ZoomOps ClickHouse"
+SCHEMA = os.environ.get("ZOOMOPS_SCHEMA") or None
 TS = "2026-12-07T13:00:00.000000+00:00"
 
 files = {}
@@ -35,8 +38,9 @@ def put(path, data):
 
 # ---------------------------------------------------------------- database
 put("metadata.yaml", {"version": "1.0.0", "type": "Dashboard", "timestamp": TS})
-put("databases/ZoomOps_ClickHouse.yaml", {
-    "database_name": "ZoomOps ClickHouse",
+DB_FILE = "".join(ch if ch.isalnum() else "_" for ch in DB_NAME).strip("_")
+put(f"databases/{DB_FILE}.yaml", {
+    "database_name": DB_NAME,
     # Edit host / port / database after import (Settings -> Database Connections)
     "sqlalchemy_uri": URI,
     "cache_timeout": None,
@@ -73,14 +77,14 @@ DATASETS = {}
 def dataset(key, sql, columns, metrics, main_dttm=None, desc=None):
     d_uuid = uid("dataset:" + key)
     DATASETS[key] = {"uuid": d_uuid, "id": len(DATASETS) + 1, "dttm": main_dttm}
-    put(f"datasets/ZoomOps_ClickHouse/{key}.yaml", {
+    put(f"datasets/{DB_FILE}/{key}.yaml", {
         "table_name": key,
         "main_dttm_col": main_dttm,
         "description": desc,
         "default_endpoint": None,
         "offset": 0,
         "cache_timeout": None,
-        "schema": None,
+        "schema": SCHEMA,
         "sql": sql.strip() + "\n",
         "params": None,
         "template_params": None,
