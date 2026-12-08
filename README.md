@@ -252,7 +252,25 @@ Turn storage on in **one** Frappe site only (both servers would otherwise downlo
 - Every 5 minutes up to 20 pending files are handed to background downloads (long queue). A file still *processing* in Zoom waits.
 - Files are saved as `Account/YYYY/MM/YYYY-MM-DD HHMM Topic/<recording type>_<id>.<ext>`, written under a temporary name, checked against Zoom's size, then renamed. Failed downloads are retried up to 5 times; then the recording shows **Failed** with **Retry Copy to Storage**.
 - If the NAS is not mounted, the marker file is missing and ZoomOps writes nothing (so it never fills the server's own disk); the reason is shown in **Storage Folder Check**.
-- On a **Zoom Recording**: **Storage Copy** (Pending / Downloading / Saved / Failed / Not Selected), **Stored As**, size and errors. Saved videos and audio play right on the form; **Play from Storage** and **Download from Storage** stream from the NAS with the same permissions as the record (seeking works). **Open in Zoom** still uses Zoom's link.
+- Files Zoom offers no download for (such as AI summaries) are marked **Not Selected**.
+- On a **Zoom Recording**: **Storage Copy** (Pending / Downloading / Saved / Failed / Not Selected / Removed), **Stored As**, size and errors. Saved videos and audio play right on the form; **Play from Storage** and **Download from Storage** stream from the NAS with the same permissions as the record (seeking works). **Open in Zoom** still uses Zoom's link.
+
+### Access, audit and retention
+
+- **Share URL and Passcode** on a Zoom Recording are visible only to ZoomOps Admins and System Managers (together they let anyone watch the recording on Zoom).
+- **Every play and download** from storage writes a **Zoom Audit Trail** entry (*Recording Played* / *Recording Downloaded*) with the user, IP address, browser and file. One entry per person, recording and action within 30 minutes, so seeking in a video does not flood the trail.
+- **Keep Storage Copies For (months)** in ZoomOps Settings (0 = forever). Every night at 03:00 copies older than that are deleted from the storage folder, the recording is marked **Removed**, and each deletion is written to the audit trail as *Recording Copy Removed (Retention)*. The Zoom Recording record and Zoom's own copy are not touched. Files deleted over NFS bypass the Synology recycle bin; use snapshots (below) if you need a safety net.
+
+### Securing the NAS share
+
+The server has full read/write access to `zoom-recordings` (NFS with *Map all users to admin*), so protect the folder on the NAS side:
+
+1. **NFS Permissions**: keep only the rule for the Frappe server's IP; remove subnet rules or make them Read only.
+2. **Firewall** (Control Panel → Security → Firewall): allow NFS (ports 111, 2049, 892) only from the Frappe server.
+3. **Quota** (Shared Folder → Edit → Advanced) so the folder cannot fill the volume.
+4. **Snapshots**: install **Snapshot Replication**, schedule snapshots of `zoom-recordings`, and mark them **immutable** (DSM 7.2+). A compromised server can then delete files but not the snapshots. Optionally replicate to a second NAS or site.
+5. NFSv3 is unencrypted on the network. Keep the server and NAS on a trusted network segment; for encryption in transit use NFS with Kerberos (krb5p) or SMB3 with encryption.
+6. Decide a retention period with whoever owns data protection (recordings contain personal data) and set it above.
 
 ## Deleted or cancelled in Zoom
 
@@ -287,7 +305,7 @@ The regular sync imports **upcoming** meetings. To bring in meetings that alread
 | Every 15 min | For every enabled account: sync hosts and upcoming meetings, mark meetings deleted in Zoom, refresh what is running now, import today's finished runs, pull the last 2 days of cloud recordings |
 | 01:15 daily | Backfill past meeting instances (last 2 days, set in ZoomOps Settings) |
 | 02:30 daily | Daily usage rollups |
-| 03:00 daily | Delete logs past retention; verify the audit hash chain |
+| 03:00 daily | Delete storage copies past their retention; delete logs past retention; verify the audit hash chain |
 
 ## Troubleshooting
 

@@ -23,7 +23,9 @@ import frappe
 from frappe import _
 from frappe.utils import add_to_date, cint, flt, get_datetime, now_datetime
 
+from zoomops.audit import write_audit
 from zoomops.auth import get_access_token, invalidate_token
+from zoomops.utils import get_cache
 
 MARKER = ".zoomops-storage"
 MAX_ATTEMPTS = 5
@@ -274,10 +276,79 @@ def stream(name, download=0):
         frappe.throw(str(e))
     if not os.path.exists(full):
         frappe.throw(_("The stored file is missing: {0}").format(doc.archive_path))
+    _log_access(doc, bool(cint(download)))
     ext = full.rsplit(".", 1)[-1].lower()
     return send_file(full, environ=frappe.local.request.environ, mimetype=MIME.get(ext, "application/octet-stream"),
                      as_attachment=bool(cint(download)), download_name=os.path.basename(full), conditional=True,
                      max_age=0)
+
+
+def _log_access(doc, download):
+    """One audit entry per person, recording and action within 30 minutes.
+
+    A browser player fetches a file in many pieces (and again on every seek), so only the
+    first request of a viewing is recorded, not each piece.
+    """
+    action = "Recording Downloaded" if download else "Recording Played"
+    user = frappe.session.user
+    key = f"zoomops:rec-access:{user}:{doc.name}:{int(download)}"
+    cache = get_cache()
+    if cache.get_value(key):
+        return
+    cache.set_value(key, 1, expires_in_sec=1800)
+    request = getattr(frappe.local, "request", None)
+    write_audit(action, "Zoom Recording", doc.name, doc.zoom_account, after={
+        "topic": doc.topic, "file": doc.archive_path, "file_type": doc.file_type,
+        "zoom_meeting": doc.zoom_meeting,
+        "user_agent": (request.headers.get("User-Agent") or "")[:200] if request else None,
+    }, origin="Desk")
+    frappe.db.commit()  # GET requests are not committed automatically
+
+
+def apply_retention():
+    """Nightly: delete storage copies older than the retention period (records and Zoom's copy stay)."""
+    s = settings()
+    months = cint(s.archive_retention_months)
+    if not cint(s.archive_recordings) or months < 1:
+        return
+    try:
+        base = root()
+    except StorageUnavailable:
+        return  # NAS not mounted: try again tomorrow, never guess
+    cutoff = add_to_date(now_datetime(), months=-months)
+    rows = frappe.get_all("Zoom Recording", filters={"archive_status": "Saved", "recording_start": ["<", cutoff]},
+                          fields=["name", "archive_path", "zoom_account", "topic", "recording_start", "archive_size_mb"],
+                          limit=2000)
+    removed = 0
+    for r in rows:
+        try:
+            full = _safe_join(base, r.archive_path or "")
+            if os.path.isfile(full):
+                os.remove(full)
+            _prune_empty_dirs(os.path.dirname(full), base)
+        except (OSError, StorageUnavailable) as e:
+            frappe.db.set_value("Zoom Recording", r.name, "archive_error", f"Retention delete failed: {e}"[:900])
+            continue
+        frappe.db.set_value("Zoom Recording", r.name, {"archive_status": "Removed", "archive_error": ""})
+        write_audit("Recording Copy Removed (Retention)", "Zoom Recording", r.name, r.zoom_account,
+                    before={"file": r.archive_path, "size_mb": r.archive_size_mb, "recorded": str(r.recording_start)},
+                    after={"retention_months": months}, origin="Scheduler")
+        removed += 1
+        if removed % 100 == 0:
+            frappe.db.commit()
+    frappe.db.commit()
+    if removed:
+        frappe.db.set_single_value("ZoomOps Settings", "archive_status",
+                                   f"{now_datetime():%Y-%m-%d %H:%M}: retention removed {removed} files older than {months} months")
+
+
+def _prune_empty_dirs(path, base):
+    while path.startswith(base + os.sep) and path != base:
+        try:
+            os.rmdir(path)  # only succeeds when empty
+        except OSError:
+            return
+        path = os.path.dirname(path)
 
 
 def _human(n):

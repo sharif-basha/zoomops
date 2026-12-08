@@ -1,7 +1,7 @@
 {
  "actions": [],
  "allow_rename": 0,
- "creation": "2026-12-08 20:30:00.000000",
+ "creation": "2026-12-08 21:00:00.000000",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
@@ -30,6 +30,7 @@
   "archive_transcript",
   "archive_chat",
   "archive_other",
+  "archive_retention_months",
   "audit_section",
   "last_audit_verification",
   "last_audit_verification_result"
@@ -203,22 +204,30 @@
    "label": "Other Files (timeline, summary)"
   },
   {
+   "default": "0",
+   "description": "0 = keep forever. Older copies are deleted from the storage folder nightly (the Zoom Recording record and Zoom's own copy stay). Minimum 1 month.",
+   "fieldname": "archive_retention_months",
+   "fieldtype": "Int",
+   "idx": 26,
+   "label": "Keep Storage Copies For (months)"
+  },
+  {
    "fieldname": "audit_section",
    "fieldtype": "Section Break",
-   "idx": 26,
+   "idx": 27,
    "label": "Audit"
   },
   {
    "fieldname": "last_audit_verification",
    "fieldtype": "Datetime",
-   "idx": 27,
+   "idx": 28,
    "label": "Last Audit Chain Verification",
    "read_only": 1
   },
   {
    "fieldname": "last_audit_verification_result",
    "fieldtype": "Small Text",
-   "idx": 28,
+   "idx": 29,
    "label": "Result",
    "read_only": 1
   }
@@ -226,7 +235,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-08 20:30:00.000000",
+ "modified": "2026-12-08 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "ZoomOps",
  "name": "ZoomOps Settings",

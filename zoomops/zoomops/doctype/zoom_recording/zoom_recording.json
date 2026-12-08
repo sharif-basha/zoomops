@@ -2,7 +2,7 @@
  "actions": [],
  "allow_rename": 0,
  "autoname": "hash",
- "creation": "2026-12-08 20:30:00.000000",
+ "creation": "2026-12-08 21:00:00.000000",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
@@ -148,16 +148,19 @@
    "label": "Play URL"
   },
   {
+   "description": "With the passcode, lets anyone watch the recording on Zoom. Visible to ZoomOps Admins only.",
    "fieldname": "share_url",
    "fieldtype": "Small Text",
    "idx": 17,
-   "label": "Share URL"
+   "label": "Share URL",
+   "permlevel": 1
   },
   {
    "fieldname": "passcode",
    "fieldtype": "Data",
    "idx": 18,
-   "label": "Passcode"
+   "label": "Passcode",
+   "permlevel": 1
   },
   {
    "fieldname": "recording_file_id",
@@ -196,7 +199,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Storage Copy",
-   "options": "\nPending\nDownloading\nSaved\nFailed\nNot Selected",
+   "options": "\nPending\nDownloading\nSaved\nFailed\nNot Selected\nRemoved",
    "read_only": 1
   },
   {
@@ -245,7 +248,7 @@
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-08 20:30:00.000000",
+ "modified": "2026-12-08 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "ZoomOps",
  "name": "Zoom Recording",
@@ -287,6 +290,18 @@
    "read": 1,
    "report": 1,
    "role": "ZoomOps Auditor"
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "ZoomOps Admin",
+   "write": 1
   }
  ],
  "sort_field": "recording_start",

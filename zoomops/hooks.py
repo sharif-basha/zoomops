@@ -27,6 +27,7 @@ scheduler_events = {
         "15 1 * * *": ["zoomops.tasks.nightly_backfill"],
         "30 2 * * *": ["zoomops.tasks.daily_rollup"],
         "0 3 * * *": [
+            "zoomops.archive.apply_retention",
             "zoomops.tasks.cleanup_old_logs",
             "zoomops.tasks.verify_audit_chain",
         ],
