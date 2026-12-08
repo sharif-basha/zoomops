@@ -2,7 +2,7 @@
  "actions": [],
  "allow_rename": 0,
  "autoname": "hash",
- "creation": "2026-12-08 20:00:00.000000",
+ "creation": "2026-12-08 20:30:00.000000",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
@@ -24,7 +24,17 @@
   "play_url",
   "share_url",
   "passcode",
-  "recording_file_id"
+  "recording_file_id",
+  "download_url",
+  "file_size_bytes",
+  "archive_section",
+  "archive_status",
+  "archive_path",
+  "archived_at",
+  "cb_archive",
+  "archive_size_mb",
+  "archive_attempts",
+  "archive_error"
  ],
  "fields": [
   {
@@ -156,12 +166,86 @@
    "label": "Recording File ID",
    "read_only": 1,
    "unique": 1
+  },
+  {
+   "fieldname": "download_url",
+   "fieldtype": "Small Text",
+   "hidden": 1,
+   "idx": 20,
+   "label": "Zoom Download URL",
+   "read_only": 1
+  },
+  {
+   "fieldname": "file_size_bytes",
+   "fieldtype": "Float",
+   "hidden": 1,
+   "idx": 21,
+   "label": "File Size (bytes)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "archive_section",
+   "fieldtype": "Section Break",
+   "idx": 22,
+   "label": "Copy on Storage (NAS)"
+  },
+  {
+   "fieldname": "archive_status",
+   "fieldtype": "Select",
+   "idx": 23,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Storage Copy",
+   "options": "\nPending\nDownloading\nSaved\nFailed\nNot Selected",
+   "read_only": 1
+  },
+  {
+   "description": "Path inside the storage folder",
+   "fieldname": "archive_path",
+   "fieldtype": "Small Text",
+   "idx": 24,
+   "label": "Stored As",
+   "read_only": 1
+  },
+  {
+   "fieldname": "archived_at",
+   "fieldtype": "Datetime",
+   "idx": 25,
+   "label": "Saved At",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_archive",
+   "fieldtype": "Column Break",
+   "idx": 26
+  },
+  {
+   "fieldname": "archive_size_mb",
+   "fieldtype": "Float",
+   "idx": 27,
+   "label": "Stored Size (MB)",
+   "precision": "1",
+   "read_only": 1
+  },
+  {
+   "fieldname": "archive_attempts",
+   "fieldtype": "Int",
+   "idx": 28,
+   "label": "Download Attempts",
+   "read_only": 1
+  },
+  {
+   "fieldname": "archive_error",
+   "fieldtype": "Small Text",
+   "idx": 29,
+   "label": "Last Download Error",
+   "read_only": 1
   }
  ],
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-08 20:00:00.000000",
+ "modified": "2026-12-08 20:30:00.000000",
  "modified_by": "Administrator",
  "module": "ZoomOps",
  "name": "Zoom Recording",

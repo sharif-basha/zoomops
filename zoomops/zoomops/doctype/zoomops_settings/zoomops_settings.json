@@ -1,7 +1,7 @@
 {
  "actions": [],
  "allow_rename": 0,
- "creation": "2026-12-08 20:00:00.000000",
+ "creation": "2026-12-08 20:30:00.000000",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
@@ -20,6 +20,16 @@
   "webhook_event_retention_days",
   "cb_ret",
   "participant_retention_days",
+  "archive_section",
+  "archive_recordings",
+  "archive_root",
+  "archive_status",
+  "cb_archive",
+  "archive_video",
+  "archive_audio",
+  "archive_transcript",
+  "archive_chat",
+  "archive_other",
   "audit_section",
   "last_audit_verification",
   "last_audit_verification_result"
@@ -124,22 +134,91 @@
    "label": "Participant Data Retention (days)"
   },
   {
-   "fieldname": "audit_section",
+   "fieldname": "archive_section",
    "fieldtype": "Section Break",
    "idx": 16,
+   "label": "Recording Storage (NAS)"
+  },
+  {
+   "default": "0",
+   "description": "Download every finished Zoom cloud recording into the folder below (e.g. a Synology shared folder mounted on this server).",
+   "fieldname": "archive_recordings",
+   "fieldtype": "Check",
+   "idx": 17,
+   "label": "Copy Recordings to Storage Folder"
+  },
+  {
+   "default": "/mnt/zoom-recordings",
+   "description": "Absolute path on this server. Use Actions \u2192 Check Storage Folder once after mounting it.",
+   "fieldname": "archive_root",
+   "fieldtype": "Data",
+   "idx": 18,
+   "label": "Storage Folder"
+  },
+  {
+   "fieldname": "archive_status",
+   "fieldtype": "Small Text",
+   "idx": 19,
+   "label": "Storage Folder Check",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_archive",
+   "fieldtype": "Column Break",
+   "idx": 20
+  },
+  {
+   "default": "1",
+   "fieldname": "archive_video",
+   "fieldtype": "Check",
+   "idx": 21,
+   "label": "Video (MP4)"
+  },
+  {
+   "default": "1",
+   "fieldname": "archive_audio",
+   "fieldtype": "Check",
+   "idx": 22,
+   "label": "Audio (M4A)"
+  },
+  {
+   "default": "1",
+   "fieldname": "archive_transcript",
+   "fieldtype": "Check",
+   "idx": 23,
+   "label": "Transcripts and Captions"
+  },
+  {
+   "default": "1",
+   "fieldname": "archive_chat",
+   "fieldtype": "Check",
+   "idx": 24,
+   "label": "Chat Files"
+  },
+  {
+   "default": "0",
+   "fieldname": "archive_other",
+   "fieldtype": "Check",
+   "idx": 25,
+   "label": "Other Files (timeline, summary)"
+  },
+  {
+   "fieldname": "audit_section",
+   "fieldtype": "Section Break",
+   "idx": 26,
    "label": "Audit"
   },
   {
    "fieldname": "last_audit_verification",
    "fieldtype": "Datetime",
-   "idx": 17,
+   "idx": 27,
    "label": "Last Audit Chain Verification",
    "read_only": 1
   },
   {
    "fieldname": "last_audit_verification_result",
    "fieldtype": "Small Text",
-   "idx": 18,
+   "idx": 28,
    "label": "Result",
    "read_only": 1
   }
@@ -147,7 +226,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-08 20:00:00.000000",
+ "modified": "2026-12-08 20:30:00.000000",
  "modified_by": "Administrator",
  "module": "ZoomOps",
  "name": "ZoomOps Settings",

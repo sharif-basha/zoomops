@@ -10,6 +10,7 @@ from datetime import timedelta
 import frappe
 from frappe.utils import add_to_date, cint, getdate, now_datetime
 
+from zoomops.archive import initial_status
 from zoomops.exceptions import ZoomAPIError, ZoomError
 from zoomops.meetings import MEETING, WEBINAR
 from zoomops.utils import from_zoom_time
@@ -84,17 +85,24 @@ def store_recording_item(account, host, item):
             "share_url": item.get("share_url"),
             "passcode": item.get("recording_play_passcode") or item.get("password"),
             "status": f.get("status"),
+            "download_url": f.get("download_url"),
+            "file_size_bytes": f.get("file_size") or None,
         }
         name = frappe.db.get_value("Zoom Recording", {"recording_file_id": file_id})
         if name:
-            current = frappe.db.get_value("Zoom Recording", name, list(values), as_dict=True)
+            current = frappe.db.get_value("Zoom Recording", name, list(values) + ["archive_status"], as_dict=True)
             changes = {k: v for k, v in values.items()
                        if v not in (None, "") and ("" if current.get(k) is None else str(current.get(k))) != str(v)}
+            if not current.get("archive_status"):
+                status = initial_status(values["file_type"])
+                if status:
+                    changes["archive_status"] = status
             if changes:
                 frappe.db.set_value("Zoom Recording", name, changes, update_modified=True)
                 updated += 1
         else:
-            frappe.get_doc({"doctype": "Zoom Recording", "recording_file_id": file_id, **values}).insert(ignore_permissions=True)
+            frappe.get_doc({"doctype": "Zoom Recording", "recording_file_id": file_id,
+                            "archive_status": initial_status(values["file_type"]), **values}).insert(ignore_permissions=True)
             added += 1
     return added, updated
 

@@ -22,6 +22,7 @@ scheduler_events = {
             "zoomops.tasks.retry_pending_meetings",
             "zoomops.tasks.finalize_ended_instances",
             "zoomops.tasks.requeue_stuck_webhooks",
+            "zoomops.archive.queue_pending",
         ],
         "15 1 * * *": ["zoomops.tasks.nightly_backfill"],
         "30 2 * * *": ["zoomops.tasks.daily_rollup"],

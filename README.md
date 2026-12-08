@@ -102,7 +102,7 @@ Do this once per Zoom account, signed in to [marketplace.zoom.us](https://market
    | Webinar registrants | `webinar:read:list_registrants:admin`, `webinar:write:registrant:admin`, `webinar:update:registrant_status:admin` |
    | Past webinars | `webinar:read:list_past_instances:admin`, `webinar:read:list_past_participants:admin` |
    | Reports | `report:read:list_meeting_participants:admin`, `report:read:list_webinar_participants:admin`, `report:read:webinar:admin` |
-   | Recordings | `cloud_recording:read:list_user_recordings:admin` |
+   | Recordings | `cloud_recording:read:list_user_recordings:admin`; to copy files to the NAS also `cloud_recording:read:recording:admin` and `cloud_recording:read:list_recording_files:admin` |
 
    If Zoom later says *"does not contain scopes: [...]"*, add exactly the scope it names. On older apps that use classic scopes, add `meeting:read:admin`, `meeting:write:admin`, `webinar:read:admin`, `webinar:write:admin`, `user:read:admin`, `report:read:admin`, `recording:read:admin`.
 5. On **Feature**, turn on **Event Subscriptions**, click **Add Event Subscription**, and copy the **Secret Token** shown there. Leave this page open; you will paste the endpoint URL in step 4 below.
@@ -196,6 +196,64 @@ Zoom cloud recordings appear as **Zoom Recording** records, each linked to its Z
 - Needs the scope `cloud_recording:read:list_user_recordings:admin` on each Zoom app and cloud recording on the Zoom plan. If the scope is missing, the sync still runs and **Last Sync Result** names the scope to add.
 - Recordings in Zoom's trash are skipped. Local recordings (saved on the host's computer) never reach Zoom's API.
 
+## Storing recordings on a Synology NAS
+
+ZoomOps can download every finished cloud recording (video, audio, transcripts and captions, chat) into a shared folder on a NAS and play it back from there. Zoom keeps its copy; ZoomOps never deletes anything in Zoom.
+
+### 1. On the Synology (DSM)
+
+1. **Control Panel → Shared Folder → Create**: name `zoom-recordings` on the volume you want (e.g. `volume1`).
+2. **Control Panel → File Services → NFS**: tick **Enable NFS service** (NFSv4.1).
+3. **Shared Folder → zoom-recordings → Edit → NFS Permissions → Create**:
+   - **Hostname or IP**: the IP of each Frappe server (for the WSL server, the Windows PC's IP), or your office subnet such as `192.168.1.0/24`
+   - **Privilege**: Read/Write · **Squash**: Map all users to admin · **Security**: sys
+   - Tick **Allow connections from non-privileged ports** (needed for WSL)
+   - The **Mount path** shown at the bottom (e.g. `/volume1/zoom-recordings`) is what you mount below.
+
+### 2. On each Frappe server (needs sudo)
+
+```bash
+sudo apt install -y nfs-common
+sudo mkdir -p /mnt/zoom-recordings
+sudo mount -t nfs -o vers=4.1 NAS_IP:/volume1/zoom-recordings /mnt/zoom-recordings
+touch /mnt/zoom-recordings/test && rm /mnt/zoom-recordings/test && echo writable
+# mount automatically after a restart
+echo 'NAS_IP:/volume1/zoom-recordings /mnt/zoom-recordings nfs vers=4.1,_netdev,nofail 0 0' | sudo tee -a /etc/fstab
+```
+
+On **WSL**, also make WSL mount it when it starts: add to `/etc/wsl.conf`
+
+```ini
+[boot]
+command = mount -a
+```
+
+then in Windows PowerShell run `wsl --shutdown` and reopen Ubuntu. If NFS will not connect from WSL, use SMB instead: enable **SMB** on the Synology, then
+
+```bash
+sudo apt install -y cifs-utils
+printf 'username=NAS_USER\npassword=NAS_PASSWORD\n' | sudo tee /root/.smb-zoom >/dev/null && sudo chmod 600 /root/.smb-zoom
+sudo mount -t cifs //NAS_IP/zoom-recordings /mnt/zoom-recordings -o credentials=/root/.smb-zoom,uid=$(id -u),gid=$(id -g),vers=3.0,iocharset=utf8
+```
+
+(type the NAS password into that file on the server yourself; use a NAS user with access to only this folder).
+
+### 3. In ZoomOps
+
+1. Add the scopes `cloud_recording:read:recording:admin` and `cloud_recording:read:list_recording_files:admin` to each Zoom app (if a download is refused, the recording's **Last Download Error** names the scope Zoom wants).
+2. **ZoomOps Settings → Recording Storage (NAS)**: tick **Copy Recordings to Storage Folder**, set **Storage Folder** to `/mnt/zoom-recordings`, choose the file types, **Save**.
+3. **Recording Storage → Check Storage Folder**: confirms the server can write there, shows free space and writes a marker file `.zoomops-storage` (do not delete it).
+4. **Recording Storage → Copy Existing Recordings** to copy what is already in ZoomOps. Use **Import Recordings…** on each Zoom Account first to bring in older ones.
+
+Turn storage on in **one** Frappe site only (both servers would otherwise download the same files; if they do share a folder, a file already saved is not downloaded twice).
+
+### How it works
+
+- Every 5 minutes up to 20 pending files are handed to background downloads (long queue). A file still *processing* in Zoom waits.
+- Files are saved as `Account/YYYY/MM/YYYY-MM-DD HHMM Topic/<recording type>_<id>.<ext>`, written under a temporary name, checked against Zoom's size, then renamed. Failed downloads are retried up to 5 times; then the recording shows **Failed** with **Retry Copy to Storage**.
+- If the NAS is not mounted, the marker file is missing and ZoomOps writes nothing (so it never fills the server's own disk); the reason is shown in **Storage Folder Check**.
+- On a **Zoom Recording**: **Storage Copy** (Pending / Downloading / Saved / Failed / Not Selected), **Stored As**, size and errors. Saved videos and audio play right on the form; **Play from Storage** and **Download from Storage** stream from the NAS with the same permissions as the record (seeking works). **Open in Zoom** still uses Zoom's link.
+
 ## Deleted or cancelled in Zoom
 
 When a meeting or webinar is deleted in Zoom, ZoomOps marks the record **Deleted Remotely** (it is kept for audit and analytics, and becomes read-only). This is picked up by the `meeting.deleted` / `webinar.deleted` webhooks, by the 15-minute sync, or immediately with **Check in Zoom** on the form. Each change is written to **Zoom Audit Trail** as "Meeting Deleted in Zoom" or "Webinar Deleted in Zoom".
@@ -225,7 +283,7 @@ The regular sync imports **upcoming** meetings. To bring in meetings that alread
 
 | When | Job |
 | --- | --- |
-| Every 5 min | Retry pending meeting pushes; finalize attendance for ended meetings; retry stuck webhooks |
+| Every 5 min | Retry pending meeting pushes; finalize attendance for ended meetings; retry stuck webhooks; queue recording downloads to the NAS |
 | Every 15 min | For every enabled account: sync hosts and upcoming meetings, mark meetings deleted in Zoom, refresh what is running now, import today's finished runs, pull the last 2 days of cloud recordings |
 | 01:15 daily | Backfill past meeting instances (last 2 days, set in ZoomOps Settings) |
 | 02:30 daily | Daily usage rollups |
@@ -289,6 +347,7 @@ zoomops/
     ├── meetings.py         # push to Zoom, apply from Zoom, three-way merge (meetings + webinars)
     ├── webinars.py         # panelists and registrants
     ├── recordings.py       # cloud recordings: 15-minute pull and Import Recordings
+    ├── archive.py          # copy recordings to the NAS storage folder; play/download from it
     ├── controllers.py      # validation for Zoom Meeting (meetings and webinars)
     ├── live_board.py       # today's per-account timeline (shown in the Control Room)
     ├── control_room.py     # data for the Zoom Control Room page

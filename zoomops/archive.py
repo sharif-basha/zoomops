@@ -1,0 +1,284 @@
+"""Copy Zoom cloud recordings to a storage folder (a Synology NAS share mounted on this server).
+
+Layout inside the folder:
+    <Account>/<YYYY>/<MM>/<YYYY-MM-DD HHMM> <Topic>/<recording type>.<ext>
+
+Safety:
+- The folder must contain the marker file written by "Check Storage Folder". If the NAS
+  share is not mounted, the marker is missing and nothing is written, so recordings never
+  fill the server's own disk.
+- Files are written under a temporary name and renamed when complete, after the size has
+  been checked against Zoom's. Two servers sharing one folder do not corrupt each other:
+  a file that already exists with the right size is simply recorded as saved.
+"""
+import os
+import re
+import shutil
+import socket
+import uuid
+
+import requests
+
+import frappe
+from frappe import _
+from frappe.utils import add_to_date, cint, flt, get_datetime, now_datetime
+
+from zoomops.auth import get_access_token, invalidate_token
+
+MARKER = ".zoomops-storage"
+MAX_ATTEMPTS = 5
+BATCH = 20
+CHUNK = 8 * 1024 * 1024
+
+TYPE_GROUPS = {
+    "archive_video": {"MP4"},
+    "archive_audio": {"M4A"},
+    "archive_transcript": {"TRANSCRIPT", "CC", "VTT"},
+    "archive_chat": {"CHAT", "CHAT_MESSAGE"},
+}
+EXTENSIONS = {"MP4": "mp4", "M4A": "m4a", "TRANSCRIPT": "vtt", "CC": "vtt", "VTT": "vtt", "CHAT": "txt",
+              "CHAT_MESSAGE": "txt", "TIMELINE": "json", "CSV": "csv", "SUMMARY": "json"}
+MIME = {"mp4": "video/mp4", "m4a": "audio/mp4", "vtt": "text/vtt", "txt": "text/plain", "json": "application/json",
+        "csv": "text/csv"}
+
+
+class StorageUnavailable(Exception):
+    pass
+
+
+def settings():
+    return frappe.get_cached_doc("ZoomOps Settings")
+
+
+def wanted(file_type, s=None):
+    s = s or settings()
+    ft = (file_type or "").upper()
+    for field, types in TYPE_GROUPS.items():
+        if ft in types:
+            return bool(cint(s.get(field)))
+    return bool(cint(s.get("archive_other")))
+
+
+def initial_status(file_type):
+    """archive_status for a newly seen or updated recording file."""
+    s = settings()
+    if not cint(s.archive_recordings):
+        return None
+    if not wanted(file_type, s):
+        return "Not Selected"
+    return "Pending"
+
+
+def root():
+    path = (settings().archive_root or "").strip()
+    if not path or not os.path.isabs(path):
+        raise StorageUnavailable(_("Set an absolute Storage Folder in ZoomOps Settings."))
+    if not os.path.isdir(path):
+        raise StorageUnavailable(_("Storage folder {0} does not exist. Is the NAS share mounted?").format(path))
+    if not os.path.exists(os.path.join(path, MARKER)):
+        raise StorageUnavailable(_("Storage folder {0} is not prepared or the NAS share is not mounted "
+                                   "(marker file missing). Run Check Storage Folder in ZoomOps Settings.").format(path))
+    return os.path.realpath(path)
+
+
+def _clean(text, limit=80):
+    text = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", str(text or "")).strip(" .")
+    return re.sub(r"\s+", " ", text)[:limit].strip(" .") or "Untitled"
+
+
+def relative_path(rec):
+    start = get_datetime(rec.recording_start or rec.creation)
+    folder = f"{start:%Y-%m-%d %H%M} {_clean(rec.topic)}"  # Zoom data only, so every server picks the same path
+    ft = (rec.file_type or "FILE").upper()
+    ext = (rec.file_extension or EXTENSIONS.get(ft) or "bin").lower()
+    kind = _clean(rec.recording_type or ft, 60).replace(" ", "_").lower()
+    name = f"{kind}_{rec.recording_file_id[-8:]}.{ext}" if rec.recording_file_id else f"{kind}.{ext}"
+    return os.path.join(_clean(rec.zoom_account, 60), f"{start:%Y}", f"{start:%m}", folder, name)
+
+
+def _safe_join(base, rel):
+    full = os.path.realpath(os.path.join(base, rel))
+    if not full.startswith(base + os.sep):
+        raise StorageUnavailable(_("Invalid storage path."))
+    return full
+
+
+# ---------------------------------------------------------------- scheduler
+def queue_pending():
+    """Every 5 minutes: hand pending recordings to background downloads."""
+    s = settings()
+    if not cint(s.archive_recordings):
+        return
+    try:
+        root()
+    except StorageUnavailable as e:
+        frappe.db.set_single_value("ZoomOps Settings", "archive_status", f"{now_datetime():%Y-%m-%d %H:%M} Not writing: {e}")
+        return
+    # downloads that were cut off (worker restarted) go back to Pending after 3 hours
+    for name in frappe.get_all("Zoom Recording", filters={"archive_status": "Downloading",
+                               "modified": ["<", add_to_date(now_datetime(), hours=-3)]}, pluck="name"):
+        frappe.db.set_value("Zoom Recording", name, "archive_status", "Pending")
+    rows = frappe.get_all(
+        "Zoom Recording",
+        filters={"archive_status": "Pending", "status": ["!=", "processing"], "archive_attempts": ["<", MAX_ATTEMPTS]},
+        pluck="name", order_by="recording_start desc", limit=BATCH,
+    )
+    for name in rows:
+        frappe.enqueue("zoomops.archive.archive_recording", queue="long", timeout=4 * 3600, name=name,
+                       job_id=f"zoomops-archive-{name}", deduplicate=True)
+
+
+def archive_recording(name):
+    rec = frappe.get_doc("Zoom Recording", name)
+    if rec.archive_status not in ("Pending", "Failed") or (rec.status or "").lower() == "processing":
+        return
+    try:
+        base = root()
+    except StorageUnavailable as e:
+        _fail(rec, str(e), count=False)
+        return
+    rel = relative_path(rec)
+    full = _safe_join(base, rel)
+    expected = int(flt(rec.file_size_bytes))
+    if os.path.exists(full) and (not expected or os.path.getsize(full) == expected):
+        _saved(rec, rel, full)  # already there (e.g. saved by the other server)
+        return
+    if not rec.download_url:
+        _fail(rec, _("Zoom gave no download link for this file. Run Import Recordings again."))
+        return
+    frappe.db.set_value("Zoom Recording", name, {"archive_status": "Downloading", "archive_error": ""})
+    frappe.db.commit()
+    os.makedirs(os.path.dirname(full), exist_ok=True)
+    tmp = f"{full}.part-{socket.gethostname()}-{uuid.uuid4().hex[:8]}"
+    try:
+        _download(rec, tmp)
+        got = os.path.getsize(tmp)
+        if expected and got != expected:
+            raise IOError(_("Size mismatch: Zoom says {0} bytes, received {1}").format(expected, got))
+        if got == 0:
+            raise IOError(_("Zoom returned an empty file"))
+        os.replace(tmp, full)
+        _saved(rec, rel, full)
+    except Exception as e:  # network, Zoom or disk problem: retried later
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        _fail(rec, str(e)[:900])
+
+
+def _download(rec, tmp):
+    for attempt in range(2):
+        token = get_access_token(rec.zoom_account, force=attempt > 0)
+        with requests.get(rec.download_url, headers={"Authorization": f"Bearer {token}"}, stream=True,
+                          allow_redirects=True, timeout=(15, 300)) as resp:
+            if resp.status_code == 401 and attempt == 0:
+                invalidate_token(rec.zoom_account)
+                continue
+            ctype = resp.headers.get("Content-Type", "")
+            if resp.status_code >= 400 or ("json" in ctype and (rec.file_type or "").upper() not in ("TIMELINE", "SUMMARY")):
+                raise IOError(_("Zoom refused the download ({0}): {1}").format(resp.status_code, resp.text[:300]))
+            with open(tmp, "wb") as out:
+                for chunk in resp.iter_content(CHUNK):
+                    if chunk:
+                        out.write(chunk)
+            return
+    raise IOError(_("Zoom rejected the access token for downloads"))
+
+
+def _saved(rec, rel, full):
+    frappe.db.set_value("Zoom Recording", rec.name, {
+        "archive_status": "Saved", "archive_path": rel, "archived_at": now_datetime(), "archive_error": "",
+        "archive_size_mb": round(os.path.getsize(full) / 1048576, 1),
+    })
+    frappe.db.commit()
+
+
+def _fail(rec, message, count=True):
+    attempts = cint(rec.archive_attempts) + (1 if count else 0)
+    frappe.db.set_value("Zoom Recording", rec.name, {
+        "archive_status": "Failed" if attempts >= MAX_ATTEMPTS else "Pending",
+        "archive_attempts": attempts, "archive_error": message,
+    })
+    frappe.db.commit()
+
+
+# ---------------------------------------------------------------- Desk actions
+@frappe.whitelist()
+def check_storage(create_marker=1):
+    """ZoomOps Settings → Check Storage Folder: verify the folder is writable and prepare it."""
+    frappe.only_for(("System Manager", "ZoomOps Admin"))
+    path = (settings().archive_root or "").strip()
+    if not path or not os.path.isabs(path):
+        frappe.throw(_("Set an absolute Storage Folder first, e.g. /mnt/zoom-recordings"))
+    if not os.path.isdir(path):
+        frappe.throw(_("Folder {0} does not exist on this server. Mount the NAS share there first.").format(path))
+    probe = os.path.join(path, f".write-test-{uuid.uuid4().hex[:8]}")
+    try:
+        with open(probe, "w") as fh:
+            fh.write("ok")
+        os.remove(probe)
+    except OSError as e:
+        frappe.throw(_("This server cannot write to {0}: {1}").format(path, e))
+    if cint(create_marker):
+        with open(os.path.join(path, MARKER), "w") as fh:
+            fh.write("ZoomOps stores Zoom recordings in this folder. Do not delete this file.\n")
+    usage = shutil.disk_usage(path)
+    status = _("{0}: OK, writable. Free {1} of {2}.").format(
+        f"{now_datetime():%Y-%m-%d %H:%M}", _human(usage.free), _human(usage.total))
+    if usage.total < 50 * 1024 ** 3:
+        status += " " + _("Warning: under 50 GB in total; is this the server's own disk rather than the NAS?")
+    frappe.db.set_single_value("ZoomOps Settings", "archive_status", status)
+    return status
+
+
+@frappe.whitelist()
+def queue_existing():
+    """Mark every recording not yet stored as Pending (after turning storage on)."""
+    frappe.only_for(("System Manager", "ZoomOps Admin"))
+    s = settings()
+    if not cint(s.archive_recordings):
+        frappe.throw(_("Turn on Copy Recordings to Storage Folder first."))
+    count = 0
+    for r in frappe.get_all("Zoom Recording", filters={"archive_status": ["in", ["", None, "Not Selected", "Failed"]]},
+                            fields=["name", "file_type", "archive_status"]):
+        new = "Pending" if wanted(r.file_type, s) else "Not Selected"
+        if new != (r.archive_status or "") or r.archive_status == "Failed":
+            frappe.db.set_value("Zoom Recording", r.name, {"archive_status": new, "archive_attempts": 0}, update_modified=False)
+            count += new == "Pending"
+    return count
+
+
+@frappe.whitelist()
+def retry(name):
+    doc = frappe.get_doc("Zoom Recording", name)
+    doc.check_permission("write")
+    frappe.db.set_value("Zoom Recording", name, {"archive_status": "Pending", "archive_attempts": 0, "archive_error": ""})
+    frappe.enqueue("zoomops.archive.archive_recording", queue="long", timeout=4 * 3600, name=name,
+                   job_id=f"zoomops-archive-{name}", deduplicate=True)
+
+
+@frappe.whitelist(methods=["GET"])
+def stream(name, download=0):
+    """Play or download the stored copy, with the same permissions as the Zoom Recording record."""
+    from werkzeug.utils import send_file
+
+    doc = frappe.get_doc("Zoom Recording", name)
+    doc.check_permission("read")
+    if doc.archive_status != "Saved" or not doc.archive_path:
+        frappe.throw(_("This recording is not on the storage folder yet."))
+    try:
+        full = _safe_join(root(), doc.archive_path)
+    except StorageUnavailable as e:
+        frappe.throw(str(e))
+    if not os.path.exists(full):
+        frappe.throw(_("The stored file is missing: {0}").format(doc.archive_path))
+    ext = full.rsplit(".", 1)[-1].lower()
+    return send_file(full, environ=frappe.local.request.environ, mimetype=MIME.get(ext, "application/octet-stream"),
+                     as_attachment=bool(cint(download)), download_name=os.path.basename(full), conditional=True,
+                     max_age=0)
+
+
+def _human(n):
+    for unit in ("B", "KB", "MB", "GB", "TB", "PB"):
+        if n < 1024 or unit == "PB":
+            return f"{n:.1f} {unit}"
+        n /= 1024
