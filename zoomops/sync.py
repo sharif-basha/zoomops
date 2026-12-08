@@ -119,7 +119,10 @@ def sync_account(account):
         live = refresh_now_window(client, account)
         _backfill_kind(client, account, MEETING, 1)   # today's finished runs, without waiting for the nightly job
         _backfill_kind(client, account, WEBINAR, 1)
+        recordings = _pull_recent_recordings(client, account, hosts, problems)
         summary = f"{len(hosts)} hosts, {meetings} meetings and {webinars} webinars imported or updated, {live} running now"
+        if recordings:
+            summary += f", {recordings} recording files added or updated"
         if problems:
             unique = list(dict.fromkeys(p.split(": ", 1)[-1] for p in problems))
             status = f"Partial: {summary}. Zoom errors: " + " | ".join(unique[:3])
@@ -306,6 +309,18 @@ def _history_from_previous_list(client, account, host, counts):
         if upsert_from_remote(account, full, origin="Scheduler", client=client, kind=MEETING):
             counts["meetings"] += 1
     frappe.db.commit()
+
+
+def _pull_recent_recordings(client, account, hosts, problems):
+    """Recordings of the last 2 days; a recording problem never fails the rest of the sync."""
+    from zoomops.recordings import pull_recordings
+
+    try:
+        added, updated = pull_recordings(client, account, hosts, days=2, problems=problems)
+        return added + updated
+    except ZoomError as e:
+        problems.append(f"Recordings: {e}")
+        return 0
 
 
 def import_history(account, days=90):

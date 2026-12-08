@@ -88,7 +88,7 @@ Do this once per Zoom account, signed in to [marketplace.zoom.us](https://market
    - Past meetings: view past meeting, list past meeting instances, list past meeting participants
    - Users: view a user, list users
    - Reports: view meeting participant report
-   - Recordings: list recording files (optional)
+   - Recordings: list a user's recordings (needed for recordings without webhooks)
 
    Exact scope names (always pick the `:admin` version, never `:master`):
 
@@ -102,6 +102,7 @@ Do this once per Zoom account, signed in to [marketplace.zoom.us](https://market
    | Webinar registrants | `webinar:read:list_registrants:admin`, `webinar:write:registrant:admin`, `webinar:update:registrant_status:admin` |
    | Past webinars | `webinar:read:list_past_instances:admin`, `webinar:read:list_past_participants:admin` |
    | Reports | `report:read:list_meeting_participants:admin`, `report:read:list_webinar_participants:admin`, `report:read:webinar:admin` |
+   | Recordings | `cloud_recording:read:list_user_recordings:admin` |
 
    If Zoom later says *"does not contain scopes: [...]"*, add exactly the scope it names. On older apps that use classic scopes, add `meeting:read:admin`, `meeting:write:admin`, `webinar:read:admin`, `webinar:write:admin`, `user:read:admin`, `report:read:admin`, `recording:read:admin`.
 5. On **Feature**, turn on **Event Subscriptions**, click **Add Event Subscription**, and copy the **Secret Token** shown there. Leave this page open; you will paste the endpoint URL in step 4 below.
@@ -185,6 +186,16 @@ One page for watching all accounts: **ZoomOps → Control Room**, or `/app/zoom-
 
 Without webhooks, "running now" and attendee data are up to 15 minutes behind Zoom, and the attendee list arrives after a meeting ends (paid Zoom plans).
 
+## Recordings
+
+Zoom cloud recordings appear as **Zoom Recording** records, each linked to its Zoom Meeting and to the run it was made in. They show on the meeting's and the run's **Connections**, and in the **Zoom Recording** list (filter by account, host, type or meeting).
+
+- **New recordings**: every 15-minute sync pulls the last 2 days of recordings for every host. A file still *processing* in Zoom is updated to *completed* on a later sync. With webhooks, the `recording.completed` event adds them straight away.
+- **Older recordings**: open a **Zoom Account** → **Actions → Import Recordings…** and choose 30, 90, 180 or 365 days. Runs in the background; the result appears in **Last Sync Result**.
+- Each record has the topic, host, start and end, file type and size, status, the **Play URL**, the meeting's **Share URL** and the recording **Passcode**. Playing a recording follows the account's Zoom sharing settings.
+- Needs the scope `cloud_recording:read:list_user_recordings:admin` on each Zoom app and cloud recording on the Zoom plan. If the scope is missing, the sync still runs and **Last Sync Result** names the scope to add.
+- Recordings in Zoom's trash are skipped. Local recordings (saved on the host's computer) never reach Zoom's API.
+
 ## Deleted or cancelled in Zoom
 
 When a meeting or webinar is deleted in Zoom, ZoomOps marks the record **Deleted Remotely** (it is kept for audit and analytics, and becomes read-only). This is picked up by the `meeting.deleted` / `webinar.deleted` webhooks, by the 15-minute sync, or immediately with **Check in Zoom** on the form. Each change is written to **Zoom Audit Trail** as "Meeting Deleted in Zoom" or "Webinar Deleted in Zoom".
@@ -215,7 +226,7 @@ The regular sync imports **upcoming** meetings. To bring in meetings that alread
 | When | Job |
 | --- | --- |
 | Every 5 min | Retry pending meeting pushes; finalize attendance for ended meetings; retry stuck webhooks |
-| Every 15 min | For every enabled account: sync hosts and upcoming meetings, mark meetings deleted in Zoom, refresh what is running now, import today's finished runs |
+| Every 15 min | For every enabled account: sync hosts and upcoming meetings, mark meetings deleted in Zoom, refresh what is running now, import today's finished runs, pull the last 2 days of cloud recordings |
 | 01:15 daily | Backfill past meeting instances (last 2 days, set in ZoomOps Settings) |
 | 02:30 daily | Daily usage rollups |
 | 03:00 daily | Delete logs past retention; verify the audit hash chain |
@@ -277,10 +288,11 @@ zoomops/
     ├── zoom_client.py      # the only code that calls Zoom; logs every call
     ├── meetings.py         # push to Zoom, apply from Zoom, three-way merge (meetings + webinars)
     ├── webinars.py         # panelists and registrants
+    ├── recordings.py       # cloud recordings: 15-minute pull and Import Recordings
     ├── controllers.py      # validation for Zoom Meeting (meetings and webinars)
     ├── live_board.py       # today's per-account timeline (shown in the Control Room)
     ├── control_room.py     # data for the Zoom Control Room page
-    ├── patches/            # merge_webinars_into_meetings, fill_panelist_invitations
+    ├── patches/            # merge_webinars_into_meetings, fill_panelist_invitations, fill_recording_details
     ├── sync.py             # 15-minute reconcile, backfill
     ├── webhooks.py         # verified webhook inbox + event handlers
     ├── analytics.py        # attendance metrics, finalize, daily rollup

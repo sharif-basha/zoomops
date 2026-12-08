@@ -272,29 +272,9 @@ def on_participant_left(account, obj, body):
 
 
 def on_recording_completed(account, obj, body):
-    kind = WEBINAR if cint(obj.get("type")) in WEBINAR.type_rev else MEETING
-    name = get_or_create_instance(account, obj, kind)
-    meeting = frappe.db.get_value("Zoom Meeting Instance", name, "zoom_meeting") if name else None
-    for f in obj.get("recording_files") or []:
-        file_id = f.get("id")
-        if not file_id or frappe.db.exists("Zoom Recording", {"recording_file_id": file_id}):
-            continue
-        frappe.get_doc(
-            {
-                "doctype": "Zoom Recording",
-                "meeting_instance": name,
-                "zoom_meeting": meeting,
-                "zoom_account": account,
-                "recording_file_id": file_id,
-                "recording_type": f.get("recording_type"),
-                "file_type": f.get("file_type"),
-                "file_size_mb": round((f.get("file_size") or 0) / 1048576, 1),
-                "recording_start": from_zoom_time(f.get("recording_start")),
-                "recording_end": from_zoom_time(f.get("recording_end")),
-                "play_url": f.get("play_url"),
-                "status": f.get("status"),
-            }
-        ).insert(ignore_permissions=True)
+    from zoomops.recordings import store_recording_item
+
+    store_recording_item(account, obj.get("host_id"), obj)
 
 
 def on_registration(account, obj, body):

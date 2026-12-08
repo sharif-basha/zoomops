@@ -73,6 +73,18 @@ def import_history_now(account, days=90):
 
 
 @frappe.whitelist()
+def import_recordings_now(account, days=90):
+    from zoomops.recordings import MAX_DAYS
+
+    frappe.get_doc("Zoom Account", account).check_permission("write")
+    days = min(max(cint(days) or 90, 1), MAX_DAYS)
+    frappe.enqueue("zoomops.recordings.import_recordings", queue="long", timeout=7200, account=account, days=days,
+                   job_id=f"zoomops-recordings-{account}", deduplicate=True)
+    write_audit("Recordings Import Requested", "Zoom Account", account, account, after={"days": days})
+    return days
+
+
+@frappe.whitelist()
 def backfill_account_now(account, days=7):
     frappe.get_doc("Zoom Account", account).check_permission("write")
     frappe.enqueue("zoomops.sync.backfill_past_instances", queue="long", timeout=3000, account=account, days=cint(days) or 7)

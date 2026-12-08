@@ -90,6 +90,46 @@ frappe.ui.form.on("Zoom Account", {
 			);
 
 			frm.add_custom_button(
+				__("Import Recordings…"),
+				() => {
+					const d = new frappe.ui.Dialog({
+						title: __("Import cloud recordings from Zoom"),
+						fields: [
+							{
+								fieldname: "days",
+								label: __("How far back"),
+								fieldtype: "Select",
+								options: [
+									{ label: __("Last 30 days"), value: "30" },
+									{ label: __("Last 90 days"), value: "90" },
+									{ label: __("Last 180 days"), value: "180" },
+									{ label: __("Last 365 days"), value: "365" },
+								],
+								default: "90",
+							},
+							{
+								fieldtype: "HTML",
+								options: `<p class="text-muted small">${__("Imports the cloud recordings every host of this account still has in Zoom (not the trash), linked to their meetings and runs. New recordings are also picked up by every 15-minute sync. Runs in the background; the result appears in Last Sync Result.")}</p>`,
+							},
+						],
+						primary_action_label: __("Import"),
+						primary_action: (values) => {
+							frappe.call({
+								method: "zoomops.api.import_recordings_now",
+								args: { account: frm.doc.name, days: values.days },
+								callback: () => {
+									d.hide();
+									frappe.show_alert({ message: __("Recordings import queued"), indicator: "green" });
+								},
+							});
+						},
+					});
+					d.show();
+				},
+				__("Actions")
+			);
+
+			frm.add_custom_button(
 				__("Backfill Past Meetings (7 days)"),
 				() => {
 					frappe.call({
