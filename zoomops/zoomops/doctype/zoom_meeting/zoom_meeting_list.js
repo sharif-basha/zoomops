@@ -28,6 +28,6 @@ frappe.listview_settings["Zoom Meeting"] = {
 		listview.page.add_inner_button(__("Webinars"), () => show("Webinar"), __("Show"));
 		listview.page.add_inner_button(__("Both"), () => show(null), __("Show"));
 		listview.page.add_inner_button(__("Calendar"), () => frappe.set_route("List", "Zoom Meeting", "Calendar"));
-		listview.page.add_inner_button(__("Live Board"), () => frappe.set_route("zoom-live-board"));
+		listview.page.add_inner_button(__("Control Room"), () => frappe.set_route("zoom-control-room"));
 	},
 };

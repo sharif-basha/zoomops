@@ -10,6 +10,7 @@ from datetime import datetime, time, timedelta
 import frappe
 from frappe.utils import add_to_date, cint, flt, get_datetime, getdate, now_datetime
 
+from zoomops.live_board import get_live_board
 from zoomops.utils import participant_identity
 
 DELETED = ("Deleted", "Deleted Remotely")
@@ -305,6 +306,8 @@ def get_control_room(zoom_account=None, event_type=None, host=None, from_date=No
     def people_out(p):
         return {k: (_s(v) if isinstance(v, datetime) else v) for k, v in p.items() if k != "person"}
 
+    timeline = _timeline(accounts, zoom_account, event_type, host, hosts)
+
     order = {"Running": 0, "Due now": 1, "Upcoming": 2, "Awaiting Zoom report": 3, "Completed": 4, "Not held": 5, "Cancelled": 6}
     return {
         "now": _s(now.replace(microsecond=0)),
@@ -323,6 +326,7 @@ def get_control_room(zoom_account=None, event_type=None, host=None, from_date=No
                                             and r.planned_start < now + timedelta(hours=2)], key=lambda r: r.planned_start)],
         "today": [row_out(r) for r in sorted(today_rows, key=lambda r: (r.activity_at, order.get(r.status, 9)))],
         "accounts": [{**a, "next_start": _s(a.next_start)} for a in accounts.values()],
+        "timeline": timeline,
         "issues": [row_out(r) for r in sorted([r for r in period_rows if r.issues], key=lambda r: r.activity_at, reverse=True)],
         "outcome_by_day": {"labels": [d.strftime("%d %b") for d in days],
                            "series": {k: [v.get(d, 0) for d in days] for k, v in outcome.items()}},
@@ -349,6 +353,30 @@ def get_control_room(zoom_account=None, event_type=None, host=None, from_date=No
             "people": len({p.person for p in period_people}),
             "hours": round(sum(delivered_h.values()), 1),
         },
+    }
+
+
+def _timeline(accounts, zoom_account, event_type, host, hosts):
+    """Today's per-account timeline (the former Live Board), with the page filters applied."""
+    board = get_live_board()
+    host_label = hosts.get(host, host) if host else None
+    rows = []
+    for a in board.get("accounts", []):
+        if zoom_account and a["name"] != zoom_account:
+            continue
+        evs = [e for e in a["events"]
+               if (not event_type or e["kind"] == event_type) and (not host_label or e["host"] == host_label)]
+        live = [e for e in evs if e["state"] == "Live"]
+        upcoming = [e for e in evs if e["state"] == "Upcoming"]
+        extra = accounts.get(a["name"]) or frappe._dict()
+        rows.append({**a, "events": evs, "live": live, "next": upcoming[0] if upcoming else None,
+                     "count": len(evs), "done": len([e for e in evs if e["state"] == "Ended"]),
+                     "next7": extra.get("next7", 0), "problems": extra.get("problems", 0)})
+    return {
+        "now_min": board.get("now_min"),
+        "accounts": rows,
+        "busy": len([a for a in rows if a["live"]]),
+        "remaining": sum(1 for a in rows for e in a["events"] if e["state"] in ("Upcoming", "Due now")),
     }
 
 

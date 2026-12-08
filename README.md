@@ -239,7 +239,8 @@ zoomops/
     ├── meetings.py         # push to Zoom, apply from Zoom, three-way merge (meetings + webinars)
     ├── webinars.py         # panelists and registrants
     ├── controllers.py      # validation for Zoom Meeting (meetings and webinars)
-    ├── live_board.py       # data for the Zoom Live Board page
+    ├── live_board.py       # today's per-account timeline (shown in the Control Room)
+    ├── control_room.py     # data for the Zoom Control Room page
     ├── patches/            # merge_webinars_into_meetings (upgrade from separate Zoom Webinar)
     ├── sync.py             # 15-minute reconcile, backfill
     ├── webhooks.py         # verified webhook inbox + event handlers
