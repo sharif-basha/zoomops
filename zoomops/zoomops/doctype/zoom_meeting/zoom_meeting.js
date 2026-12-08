@@ -37,6 +37,7 @@ frappe.ui.form.on("Zoom Meeting", {
 			frm.set_df_property("start_time", "description", __("Enter the time in {0}. Zoom receives the same moment in time.", [`<b>${tz}</b>`]));
 		}
 		z.set_titles(frm);
+		z.render_panelists(frm);
 		z.add_buttons(frm);
 		z.show_alerts(frm);
 		z.poll_while_pending(frm);
@@ -64,6 +65,13 @@ frappe.ui.form.on("Zoom Meeting", {
 	zoom_account(frm) {
 		zoomops_session.pick_single_host(frm, true);
 	},
+});
+
+frappe.ui.form.on("Zoom Webinar Panelist", {
+	panelist_name: (frm) => zoomops_session.render_panelists(frm),
+	email: (frm) => zoomops_session.render_panelists(frm),
+	panelists_remove: (frm) => zoomops_session.render_panelists(frm),
+	panelists_add: (frm) => zoomops_session.render_panelists(frm),
 });
 
 const zoomops_session = {
@@ -232,6 +240,52 @@ const zoomops_session = {
 			() => frappe.set_route("List", "Zoom Audit Trail", { reference_doctype: "Zoom Meeting", reference_name: doc.name }),
 			__("View")
 		);
+	},
+
+	render_panelists(frm) {
+		const field = frm.get_field("panelists_html");
+		if (!field) return;
+		const rows = (frm.doc.panelists || []).filter((r) => r.email);
+		if (!this.is_webinar(frm) || !rows.length) {
+			field.$wrapper.empty();
+			return;
+		}
+		const esc = frappe.utils.escape_html;
+		const cards = rows.map((r, i) => `
+			<div class="zp-card">
+				<div class="zp-head">
+					<div>
+						<div class="zp-name">${esc(r.panelist_name || r.email)}</div>
+						<div class="zp-email">${esc(r.email)}</div>
+					</div>
+					<div class="zp-actions">
+						${r.join_url ? `<button class="btn btn-xs btn-default" data-copy="link" data-idx="${i}">${__("Copy link")}</button>` : ""}
+						${r.join_url ? `<button class="btn btn-xs btn-default" data-copy="invite" data-idx="${i}">${__("Copy invitation")}</button>` : ""}
+					</div>
+				</div>
+				${r.join_url
+					? `<div class="zp-label">${__("Panelist join link")}</div>
+					   <a class="zp-link" href="${encodeURI(r.join_url)}" target="_blank" rel="noopener">${esc(r.join_url)}</a>`
+					: `<div class="zp-pending">${__("The personal link appears here after you save and the webinar is synced with Zoom.")}</div>`}
+			</div>`).join("");
+		field.$wrapper.html(`
+			<style>
+				.zp-wrap { display: grid; gap: 10px; margin-top: 8px; }
+				.zp-card { border: 1px solid var(--border-color); border-radius: 8px; padding: 12px 14px; background: var(--card-bg); }
+				.zp-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+				.zp-name { font-weight: 600; color: var(--heading-color); }
+				.zp-email { color: var(--text-muted); font-size: 12px; }
+				.zp-actions { display: flex; gap: 6px; flex-shrink: 0; }
+				.zp-label { margin-top: 10px; font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; }
+				.zp-link { display: block; margin-top: 2px; word-break: break-all; white-space: normal; line-height: 1.5; }
+				.zp-pending { margin-top: 8px; color: var(--text-muted); font-size: 12px; }
+			</style>
+			<div class="zp-wrap">${cards}</div>`);
+		field.$wrapper.off("click.zp").on("click.zp", "button[data-copy]", function () {
+			const r = rows[$(this).data("idx")];
+			const kind = $(this).data("copy");
+			frappe.utils.copy_to_clipboard(kind === "link" ? r.join_url : r.invitation || r.join_url);
+		});
 	},
 
 	panelist_template() {

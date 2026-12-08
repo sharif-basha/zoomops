@@ -28,6 +28,7 @@
   "registrants_pending",
   "panelists_section",
   "panelists",
+  "panelists_html",
   "recurrence_section",
   "recurrence_type",
   "repeat_interval",
@@ -239,16 +240,22 @@
    "options": "Zoom Webinar Panelist"
   },
   {
+   "fieldname": "panelists_html",
+   "fieldtype": "HTML",
+   "idx": 23,
+   "label": "Panelist Links"
+  },
+  {
    "depends_on": "eval:doc.meeting_type=='Recurring (Fixed Time)'",
    "fieldname": "recurrence_section",
    "fieldtype": "Section Break",
-   "idx": 23,
+   "idx": 24,
    "label": "Recurrence"
   },
   {
    "fieldname": "recurrence_type",
    "fieldtype": "Select",
-   "idx": 24,
+   "idx": 25,
    "label": "Repeats",
    "mandatory_depends_on": "eval:doc.meeting_type=='Recurring (Fixed Time)'",
    "options": "\nDaily\nWeekly\nMonthly"
@@ -257,7 +264,7 @@
    "default": "1",
    "fieldname": "repeat_interval",
    "fieldtype": "Int",
-   "idx": 25,
+   "idx": 26,
    "label": "Every (interval)"
   },
   {
@@ -265,38 +272,38 @@
    "description": "1=Sun, 2=Mon \u2026 7=Sat, comma-separated, e.g. 2,4",
    "fieldname": "weekly_days",
    "fieldtype": "Data",
-   "idx": 26,
+   "idx": 27,
    "label": "Weekdays"
   },
   {
    "depends_on": "eval:doc.recurrence_type=='Monthly'",
    "fieldname": "monthly_day",
    "fieldtype": "Int",
-   "idx": 27,
+   "idx": 28,
    "label": "Day of Month"
   },
   {
    "fieldname": "cb_rec",
    "fieldtype": "Column Break",
-   "idx": 28
+   "idx": 29
   },
   {
    "fieldname": "end_times",
    "fieldtype": "Int",
-   "idx": 29,
+   "idx": 30,
    "label": "End After (occurrences)"
   },
   {
    "fieldname": "end_date_time",
    "fieldtype": "Datetime",
-   "idx": 30,
+   "idx": 31,
    "label": "Or End On"
   },
   {
    "collapsible": 1,
    "fieldname": "settings_section",
    "fieldtype": "Section Break",
-   "idx": 31,
+   "idx": 32,
    "label": "Settings"
   },
   {
@@ -304,49 +311,49 @@
    "depends_on": "eval:doc.event_type!='Webinar'",
    "fieldname": "waiting_room",
    "fieldtype": "Check",
-   "idx": 32,
+   "idx": 33,
    "label": "Waiting Room"
   },
   {
    "depends_on": "eval:doc.event_type!='Webinar'",
    "fieldname": "join_before_host",
    "fieldtype": "Check",
-   "idx": 33,
+   "idx": 34,
    "label": "Allow Join Before Host"
   },
   {
    "depends_on": "eval:doc.event_type!='Webinar'",
    "fieldname": "mute_upon_entry",
    "fieldtype": "Check",
-   "idx": 34,
+   "idx": 35,
    "label": "Mute Participants on Entry"
   },
   {
    "depends_on": "eval:doc.event_type!='Webinar'",
    "fieldname": "participant_video",
    "fieldtype": "Check",
-   "idx": 35,
+   "idx": 36,
    "label": "Participant Video On"
   },
   {
    "depends_on": "eval:doc.event_type=='Webinar'",
    "fieldname": "practice_session",
    "fieldtype": "Check",
-   "idx": 36,
+   "idx": 37,
    "label": "Practice Session"
   },
   {
    "depends_on": "eval:doc.event_type=='Webinar'",
    "fieldname": "on_demand",
    "fieldtype": "Check",
-   "idx": 37,
+   "idx": 38,
    "label": "On-demand (recording available to registrants)"
   },
   {
    "depends_on": "eval:doc.event_type=='Webinar'",
    "fieldname": "hd_video",
    "fieldtype": "Check",
-   "idx": 38,
+   "idx": 39,
    "label": "HD Video"
   },
   {
@@ -354,25 +361,25 @@
    "depends_on": "eval:doc.event_type=='Webinar'",
    "fieldname": "panelists_video",
    "fieldtype": "Check",
-   "idx": 39,
+   "idx": 40,
    "label": "Panelists Video On"
   },
   {
    "fieldname": "host_video",
    "fieldtype": "Check",
-   "idx": 40,
+   "idx": 41,
    "label": "Host Video On"
   },
   {
    "fieldname": "cb_set",
    "fieldtype": "Column Break",
-   "idx": 41
+   "idx": 42
   },
   {
    "default": "none",
    "fieldname": "auto_recording",
    "fieldtype": "Select",
-   "idx": 42,
+   "idx": 43,
    "label": "Auto Recording",
    "options": "none\nlocal\ncloud"
   },
@@ -380,28 +387,28 @@
    "description": "Emails separated by ; or ,",
    "fieldname": "alternative_hosts",
    "fieldtype": "Small Text",
-   "idx": 43,
+   "idx": 44,
    "label": "Alternative Hosts"
   },
   {
    "description": "Leave blank to let Zoom decide.",
    "fieldname": "passcode",
    "fieldtype": "Password",
-   "idx": 44,
+   "idx": 45,
    "label": "Passcode"
   },
   {
    "collapsible": 1,
    "fieldname": "zoom_section",
    "fieldtype": "Section Break",
-   "idx": 45,
+   "idx": 46,
    "label": "Zoom Sync"
   },
   {
    "default": "Pending",
    "fieldname": "sync_status",
    "fieldtype": "Select",
-   "idx": 46,
+   "idx": 47,
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Sync Status",
@@ -411,14 +418,14 @@
   {
    "fieldname": "join_url",
    "fieldtype": "Small Text",
-   "idx": 47,
+   "idx": 48,
    "label": "Join URL",
    "read_only": 1
   },
   {
    "fieldname": "zoom_meeting_id",
    "fieldtype": "Data",
-   "idx": 48,
+   "idx": 49,
    "in_standard_filter": 1,
    "label": "Zoom ID",
    "read_only": 1,
@@ -427,27 +434,27 @@
   {
    "fieldname": "zoom_uuid",
    "fieldtype": "Data",
-   "idx": 49,
+   "idx": 50,
    "label": "Zoom UUID",
    "read_only": 1
   },
   {
    "fieldname": "zoom_status",
    "fieldtype": "Data",
-   "idx": 50,
+   "idx": 51,
    "label": "Zoom Status",
    "read_only": 1
   },
   {
    "fieldname": "cb_zoom",
    "fieldtype": "Column Break",
-   "idx": 51
+   "idx": 52
   },
   {
    "default": "Desk",
    "fieldname": "source",
    "fieldtype": "Select",
-   "idx": 52,
+   "idx": 53,
    "label": "Created From",
    "options": "Desk\nZoom",
    "read_only": 1
@@ -455,14 +462,14 @@
   {
    "fieldname": "last_synced_at",
    "fieldtype": "Datetime",
-   "idx": 53,
+   "idx": 54,
    "label": "Last Synced",
    "read_only": 1
   },
   {
    "fieldname": "sync_error",
    "fieldtype": "Small Text",
-   "idx": 54,
+   "idx": 55,
    "label": "Last Sync Error",
    "read_only": 1
   },
@@ -470,7 +477,7 @@
    "fieldname": "pending_action",
    "fieldtype": "Select",
    "hidden": 1,
-   "idx": 55,
+   "idx": 56,
    "label": "Pending Action",
    "options": "\nDelete",
    "read_only": 1
@@ -480,7 +487,7 @@
    "fieldname": "color",
    "fieldtype": "Color",
    "hidden": 1,
-   "idx": 56,
+   "idx": 57,
    "label": "Colour",
    "read_only": 1
   },
@@ -488,7 +495,7 @@
    "fieldname": "base_snapshot",
    "fieldtype": "Long Text",
    "hidden": 1,
-   "idx": 57,
+   "idx": 58,
    "label": "Base Snapshot",
    "read_only": 1
   },
@@ -496,7 +503,7 @@
    "fieldname": "panelists_snapshot",
    "fieldtype": "Long Text",
    "hidden": 1,
-   "idx": 58,
+   "idx": 59,
    "label": "Panelists Snapshot",
    "read_only": 1
   },
@@ -504,7 +511,7 @@
    "fieldname": "settings_json",
    "fieldtype": "Long Text",
    "hidden": 1,
-   "idx": 59,
+   "idx": 60,
    "label": "Zoom Settings JSON",
    "read_only": 1
   },
@@ -512,7 +519,7 @@
    "fieldname": "occurrences_json",
    "fieldtype": "Long Text",
    "hidden": 1,
-   "idx": 60,
+   "idx": 61,
    "label": "Occurrences JSON",
    "read_only": 1
   }

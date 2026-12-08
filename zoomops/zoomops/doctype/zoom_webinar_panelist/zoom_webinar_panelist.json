@@ -33,7 +33,6 @@
    "fieldname": "join_url",
    "fieldtype": "Small Text",
    "idx": 3,
-   "in_list_view": 1,
    "label": "Join Link",
    "read_only": 1
   },
