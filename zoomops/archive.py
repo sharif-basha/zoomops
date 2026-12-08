@@ -59,13 +59,13 @@ def wanted(file_type, s=None):
     return bool(cint(s.get("archive_other")))
 
 
-def initial_status(file_type):
+def initial_status(file_type, download_url=None):
     """archive_status for a newly seen or updated recording file."""
     s = settings()
     if not cint(s.archive_recordings):
         return None
-    if not wanted(file_type, s):
-        return "Not Selected"
+    if not download_url or not wanted(file_type, s):
+        return "Not Selected"  # Zoom offers no download for some files (e.g. AI summaries)
     return "Pending"
 
 
@@ -144,7 +144,10 @@ def archive_recording(name):
         _saved(rec, rel, full)  # already there (e.g. saved by the other server)
         return
     if not rec.download_url:
-        _fail(rec, _("Zoom gave no download link for this file. Run Import Recordings again."))
+        frappe.db.set_value("Zoom Recording", name, {
+            "archive_status": "Not Selected",
+            "archive_error": _("Zoom offers no download for this file (type {0}).").format(rec.file_type or "?")})
+        frappe.db.commit()
         return
     frappe.db.set_value("Zoom Recording", name, {"archive_status": "Downloading", "archive_error": ""})
     frappe.db.commit()
@@ -238,9 +241,9 @@ def queue_existing():
     if not cint(s.archive_recordings):
         frappe.throw(_("Turn on Copy Recordings to Storage Folder first."))
     count = 0
-    for r in frappe.get_all("Zoom Recording", filters={"archive_status": ["in", ["", None, "Not Selected", "Failed"]]},
-                            fields=["name", "file_type", "archive_status"]):
-        new = "Pending" if wanted(r.file_type, s) else "Not Selected"
+    for r in frappe.get_all("Zoom Recording", filters={"archive_status": ["in", ["", None, "Not Selected", "Failed", "Pending"]]},
+                            fields=["name", "file_type", "archive_status", "download_url"]):
+        new = "Pending" if (r.download_url and wanted(r.file_type, s)) else "Not Selected"
         if new != (r.archive_status or "") or r.archive_status == "Failed":
             frappe.db.set_value("Zoom Recording", r.name, {"archive_status": new, "archive_attempts": 0}, update_modified=False)
             count += new == "Pending"

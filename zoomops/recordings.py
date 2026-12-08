@@ -94,7 +94,7 @@ def store_recording_item(account, host, item):
             changes = {k: v for k, v in values.items()
                        if v not in (None, "") and ("" if current.get(k) is None else str(current.get(k))) != str(v)}
             if not current.get("archive_status"):
-                status = initial_status(values["file_type"])
+                status = initial_status(values["file_type"], values["download_url"])
                 if status:
                     changes["archive_status"] = status
             if changes:
@@ -102,7 +102,7 @@ def store_recording_item(account, host, item):
                 updated += 1
         else:
             frappe.get_doc({"doctype": "Zoom Recording", "recording_file_id": file_id,
-                            "archive_status": initial_status(values["file_type"]), **values}).insert(ignore_permissions=True)
+                            "archive_status": initial_status(values["file_type"], values["download_url"]), **values}).insert(ignore_permissions=True)
             added += 1
     return added, updated
 
