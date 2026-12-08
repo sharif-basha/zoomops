@@ -58,6 +58,7 @@ frappe.ui.form.on("Zoom Meeting", {
 		zoomops_session.set_titles(frm);
 		// a host chosen for a meeting may not have a webinar licence
 		if (frm.doc.zoom_account) zoomops_session.pick_single_host(frm, true);
+		frm.refresh(); // show or hide the webinar-only buttons (Panelists, Registrants)
 	},
 
 	zoom_account(frm) {
@@ -104,6 +105,10 @@ const zoomops_session = {
 
 		if (frm.is_new() || !doc.zoom_meeting_id) {
 			frm.add_custom_button(__("Find Free Account"), () => this.find_free_account(frm));
+		}
+		if (web && !deleted) {
+			frm.add_custom_button(__("Import Panelists…"), () => this.import_panelists(frm), __("Panelists"));
+			frm.add_custom_button(__("Download Template"), () => this.panelist_template(), __("Panelists"));
 		}
 		if (frm.is_new()) return;
 
@@ -209,6 +214,89 @@ const zoomops_session = {
 			() => frappe.set_route("List", "Zoom Audit Trail", { reference_doctype: "Zoom Meeting", reference_name: doc.name }),
 			__("View")
 		);
+	},
+
+	panelist_template() {
+		const csv = "Name,Email\nRavi Kumar,ravi.kumar@example.org\nAsha Rao,asha.rao@example.org\n";
+		const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+		const a = Object.assign(document.createElement("a"), { href: url, download: "panelists_template.csv" });
+		document.body.appendChild(a);
+		a.click();
+		a.remove();
+		URL.revokeObjectURL(url);
+	},
+
+	import_panelists(frm) {
+		const current = (frm.doc.panelists || []).length;
+		const d = new frappe.ui.Dialog({
+			title: __("Import panelists"),
+			fields: [
+				{
+					fieldname: "paste",
+					fieldtype: "Small Text",
+					label: __("Paste a list"),
+					description: __("One per line: <b>Name, email</b> or just the email. Copying two columns straight from Excel works too."),
+				},
+				{
+					fieldname: "file",
+					fieldtype: "Attach",
+					label: __("Or upload a CSV / Excel file"),
+					description: __("Columns Name and Email (any order). Use <b>Panelists → Download Template</b> for an example."),
+				},
+				{
+					fieldname: "mode",
+					fieldtype: "Select",
+					label: __("What to do with the {0} panelist(s) already listed", [current]),
+					options: [
+						{ label: __("Keep them and add the new ones"), value: "add" },
+						{ label: __("Replace the list"), value: "replace" },
+					],
+					default: "add",
+					depends_on: current ? "eval:1" : "eval:0",
+				},
+			],
+			primary_action_label: __("Import"),
+			primary_action: (values) => {
+				if (!values.paste && !values.file) {
+					frappe.msgprint(__("Paste a list or upload a file."));
+					return;
+				}
+				frappe.call({
+					method: "zoomops.api.parse_panelists",
+					args: { text: values.paste || null, file_url: values.file || null },
+					freeze: true,
+					freeze_message: __("Reading the list…"),
+					callback: (r) => {
+						const res = r.message || {};
+						if (values.mode === "replace") frm.clear_table("panelists");
+						const have = new Set((frm.doc.panelists || []).map((p) => (p.email || "").toLowerCase()));
+						let added = 0, already = 0;
+						(res.panelists || []).forEach((p) => {
+							if (have.has(p.email)) {
+								already++;
+								return;
+							}
+							frm.add_child("panelists", { panelist_name: p.panelist_name, email: p.email });
+							have.add(p.email);
+							added++;
+						});
+						frm.refresh_field("panelists");
+						d.hide();
+						const esc = frappe.utils.escape_html;
+						let msg = `<p>${__("Added {0} panelist(s).", [`<b>${added}</b>`])}`;
+						if (already) msg += ` ${__("{0} were already listed.", [already])}`;
+						msg += `</p>`;
+						if (res.error_count) {
+							msg += `<p class="text-danger">${__("{0} row(s) skipped (no valid email):", [res.error_count])}</p><ul>` +
+								res.errors.map((e) => `<li>${esc(e)}</li>`).join("") + "</ul>";
+						}
+						msg += `<p>${__("Check the list, then <b>Save</b>: the panelists are sent to Zoom and each gets a personal join link.")}</p>`;
+						frappe.msgprint({ title: __("Panelists imported"), message: msg, indicator: res.error_count ? "orange" : "green" });
+					},
+				});
+			},
+		});
+		d.show();
 	},
 
 	add_registrant(frm) {

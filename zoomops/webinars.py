@@ -1,4 +1,8 @@
 """Webinar-specific features: panelists and registrants."""
+import csv
+import io
+import re
+
 import frappe
 from frappe import _
 from frappe.utils import now_datetime
@@ -9,6 +13,77 @@ from zoomops.utils import canonical_json, from_zoom_time
 from zoomops.zoom_client import ZoomClient
 
 STATUS_MAP = {"approved": "Approved", "pending": "Pending", "denied": "Denied"}
+PANELIST_BATCH = 30
+EMAIL_RE = re.compile(r"^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$")
+NAME_HEADERS = {"name", "panelist", "panelist name", "full name", "speaker", "speaker name"}
+EMAIL_HEADERS = {"email", "e-mail", "email id", "email address", "mail"}
+
+
+# ---------------------------------------------------------------------------
+# Panelist import (paste or CSV / Excel)
+# ---------------------------------------------------------------------------
+def _split_line(line):
+    for sep in ("\t", ";", ","):
+        if sep in line:
+            return [c.strip().strip('"') for c in next(csv.reader([line], delimiter=sep))]
+    return [line.strip()]
+
+
+def parse_panelist_rows(rows):
+    """rows: list of cell lists. Returns (panelists, errors).
+
+    Accepts a header row (any column order, e.g. "Name, Email") or plain rows of
+    "name, email" / "email, name" / "email". Duplicate emails are kept once.
+    """
+    rows = [[str(c or "").strip() for c in r] for r in rows if any(str(c or "").strip() for c in r)]
+    if not rows:
+        return [], []
+    name_idx = email_idx = None
+    header = [c.lower() for c in rows[0]]
+    if any(h in EMAIL_HEADERS for h in header):
+        email_idx = next(i for i, h in enumerate(header) if h in EMAIL_HEADERS)
+        name_idx = next((i for i, h in enumerate(header) if h in NAME_HEADERS), None)
+        rows = rows[1:]
+    out, errors, seen = [], [], set()
+    for n, r in enumerate(rows, start=1):
+        if email_idx is not None and email_idx < len(r) and EMAIL_RE.match(r[email_idx]):
+            email = r[email_idx]
+            name = r[name_idx] if name_idx is not None and name_idx < len(r) else ""
+        else:
+            emails = [c for c in r if EMAIL_RE.match(c)]
+            email = emails[0] if emails else ""
+            others = [c for c in r if c and c != email]
+            name = others[0] if others else ""
+        email = email.strip().lower()
+        if not EMAIL_RE.match(email):
+            errors.append(_("Row {0}: no valid email in {1}").format(n, ", ".join(r)))
+            continue
+        if email in seen:
+            continue
+        seen.add(email)
+        out.append({"panelist_name": (name or email.split("@")[0]).strip()[:140], "email": email})
+    return out, errors
+
+
+def read_panelist_source(text=None, file_url=None):
+    rows = []
+    if text:
+        rows += [_split_line(line) for line in text.splitlines()]
+    if file_url:
+        file_doc = frappe.get_doc("File", {"file_url": file_url})
+        if file_url.lower().endswith((".xlsx", ".xls")):
+            from frappe.utils.xlsxutils import read_xlsx_file_from_attached_file
+
+            rows += read_xlsx_file_from_attached_file(file_url=file_url) or []
+        else:
+            content = file_doc.get_content()
+            if isinstance(content, bytes):
+                content = content.decode("utf-8-sig", errors="replace")
+            sample = content[:2000]
+            delimiter = "\t" if "\t" in sample else (";" if sample.count(";") > sample.count(",") else ",")
+            rows += list(csv.reader(io.StringIO(content), delimiter=delimiter))
+        file_doc.delete(ignore_permissions=True)  # the upload was only a vehicle for the list
+    return parse_panelist_rows(rows)
 
 
 # ---------------------------------------------------------------------------
@@ -56,8 +131,8 @@ def push_panelists(doc, client):
 
     to_add = [{"name": row.panelist_name or email, "email": email} for email, row in local.items() if email not in remote_by_email]
     to_remove = [p for email, p in remote_by_email.items() if email not in local]
-    if to_add:
-        client.post(f"/webinars/{webinar_id}/panelists", json_body={"panelists": to_add})
+    for i in range(0, len(to_add), PANELIST_BATCH):  # Zoom limits panelists per request
+        client.post(f"/webinars/{webinar_id}/panelists", json_body={"panelists": to_add[i:i + PANELIST_BATCH]})
     for p in to_remove:
         if p.get("id"):
             client.delete(f"/webinars/{webinar_id}/panelists/{p['id']}")

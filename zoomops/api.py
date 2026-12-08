@@ -190,6 +190,19 @@ def get_availability(start_time, duration=60, exclude=None, kind="meeting"):
 
 # ---------------------------------------------------------------- webinars
 @frappe.whitelist()
+def parse_panelists(text=None, file_url=None):
+    """Read a pasted list or an uploaded CSV / Excel file into panelist rows (nothing is saved)."""
+    from zoomops.webinars import read_panelist_source
+
+    if not frappe.has_permission("Zoom Meeting", "write"):
+        frappe.throw(_("Not permitted"), frappe.PermissionError)
+    panelists, errors = read_panelist_source(text, file_url)
+    if not panelists and not errors:
+        frappe.throw(_("No panelists found. Paste one per line as Name, email or upload a CSV / Excel file."))
+    return {"panelists": panelists, "errors": errors[:50], "error_count": len(errors)}
+
+
+@frappe.whitelist()
 def sync_webinar_registrants(webinar):
     from zoomops.webinars import sync_registrants
 

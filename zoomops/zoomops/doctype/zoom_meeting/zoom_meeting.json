@@ -231,6 +231,7 @@
    "label": "Panelists"
   },
   {
+   "allow_bulk_edit": 1,
    "fieldname": "panelists",
    "fieldtype": "Table",
    "idx": 22,
