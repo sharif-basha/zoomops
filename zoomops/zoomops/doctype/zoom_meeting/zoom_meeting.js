@@ -109,6 +109,23 @@ const zoomops_session = {
 		if (web && !deleted) {
 			frm.add_custom_button(__("Import Panelists…"), () => this.import_panelists(frm), __("Panelists"));
 			frm.add_custom_button(__("Download Template"), () => this.panelist_template(), __("Panelists"));
+			if ((doc.panelists || []).some((r) => r.join_url)) {
+				frm.add_custom_button(
+					__("Copy Panelist Invitations"),
+					() =>
+						this.call("get_panelist_invitations", { webinar: doc.name }, (text) => {
+							if (!text) return;
+							frappe.utils.copy_to_clipboard(text);
+							const d = new frappe.ui.Dialog({
+								title: __("Panelist invitations (copied)"),
+								size: "large",
+								fields: [{ fieldname: "text", fieldtype: "Code", read_only: 1, default: text }],
+							});
+							d.show();
+						}),
+					__("Panelists")
+				);
+			}
 		}
 		if (frm.is_new()) return;
 

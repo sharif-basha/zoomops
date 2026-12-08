@@ -203,6 +203,19 @@ def parse_panelists(text=None, file_url=None):
 
 
 @frappe.whitelist()
+def get_panelist_invitations(webinar):
+    """All panelists' full invitations as one text block, for copying."""
+    from zoomops.webinars import panelist_invitation
+
+    doc = _event_doc("Zoom Meeting", webinar, "read")
+    rows = [r for r in doc.panelists if r.join_url]
+    if not rows:
+        frappe.throw(_("No panelist links yet. Save the webinar and wait until it is synced with Zoom."))
+    sep = "\n\n" + "-" * 40 + "\n\n"
+    return sep.join(r.invitation or panelist_invitation(doc, r) for r in rows)
+
+
+@frappe.whitelist()
 def sync_webinar_registrants(webinar):
     from zoomops.webinars import sync_registrants
 

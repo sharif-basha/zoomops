@@ -2,3 +2,4 @@
 
 [post_model_sync]
 zoomops.patches.merge_webinars_into_meetings
+zoomops.patches.fill_panelist_invitations

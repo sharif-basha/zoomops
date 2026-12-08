@@ -107,17 +107,84 @@ def _remote_panelists(client, webinar_id):
         raise
 
 
+def _format_zoom_id(zoom_id):
+    digits = "".join(ch for ch in str(zoom_id or "") if ch.isdigit())
+    if len(digits) == 11:
+        return f"{digits[:3]} {digits[3:7]} {digits[7:]}"
+    if len(digits) == 10:
+        return f"{digits[:3]} {digits[3:6]} {digits[6:]}"
+    return digits or str(zoom_id or "")
+
+
+def _when(doc):
+    from frappe.utils import get_datetime, get_system_timezone
+
+    if doc.meeting_type == "Recurring (No Fixed Time)" or not doc.start_time:
+        return _("Any time (recurring webinar with no fixed time)")
+    start = get_datetime(doc.start_time)
+    text = f"{start.strftime('%a, %d %b %Y, %I:%M %p')} ({get_system_timezone()})"
+    if doc.meeting_type == "Recurring (Fixed Time)" and doc.recurrence_type:
+        text += " · " + _("repeats {0}").format(_(doc.recurrence_type).lower())
+    return text
+
+
+def _dial_in(doc, limit=3):
+    import json as _json
+
+    try:
+        numbers = (_json.loads(doc.settings_json or "{}") or {}).get("global_dial_in_numbers") or []
+    except ValueError:
+        numbers = []
+    lines = []
+    for n in numbers[:limit]:
+        label = n.get("city") or n.get("country_name") or n.get("country") or ""
+        if n.get("number"):
+            lines.append(f"    {n.get('number')}{' (' + label + ')' if label else ''}")
+    return lines
+
+
+def panelist_invitation(doc, row):
+    """Full invitation text for one panelist, like Zoom's own panelist invitation."""
+    passcode = doc.get_password("passcode", raise_exception=False) if doc.get("passcode") else None
+    host = frappe.db.get_value("Zoom Host", doc.host, "display_name") if doc.host else None
+    lines = [
+        _("Dear {0},").format(row.panelist_name or row.email),
+        "",
+        (_("{0} invites you to be a panelist for this Zoom webinar.").format(host) if host
+         else _("You are invited to be a panelist for this Zoom webinar.")),
+        "",
+        _("Topic: {0}").format(doc.topic or ""),
+        _("When: {0}").format(_when(doc)),
+        "",
+        _("Join as a panelist (this link is personal to {0}, please do not share it):").format(row.email),
+        row.join_url or _("(link appears after the webinar is synced with Zoom)"),
+        "",
+        _("Webinar ID: {0}").format(_format_zoom_id(doc.zoom_meeting_id)),
+    ]
+    if passcode:
+        lines.append(_("Passcode: {0}").format(passcode))
+    dial = _dial_in(doc)
+    if dial:
+        lines += ["", _("Dial in by phone:")] + dial
+    return "\n".join(lines)
+
+
 def _fill_rows_from_remote(doc, remote):
-    """Copy Zoom's panelist ids and join links into the child rows. Returns True if anything changed."""
+    """Copy Zoom's panelist ids and join links into the child rows and build each full invitation.
+    Returns True if anything changed."""
     by_email = {(p.get("email") or "").lower(): p for p in remote}
     changed = False
     for row in doc.get("panelists") or []:
         p = by_email.get((row.email or "").lower())
-        if not p:
-            continue
-        for field, value in (("zoom_panelist_id", p.get("id")), ("join_url", p.get("join_url"))):
-            if value and row.get(field) != value:
-                row.set(field, value)
+        if p:
+            for field, value in (("zoom_panelist_id", p.get("id")), ("join_url", p.get("join_url"))):
+                if value and row.get(field) != value:
+                    row.set(field, value)
+                    changed = True
+        if row.join_url:
+            text = panelist_invitation(doc, row)
+            if row.get("invitation") != text:
+                row.invitation = text
                 changed = True
     return changed
 
@@ -165,6 +232,9 @@ def pull_panelists(doc, client):
                 "zoom_panelist_id": p.get("id"),
             },
         )
+    for row in doc.panelists:
+        if row.join_url:
+            row.invitation = panelist_invitation(doc, row)
     doc.panelists_snapshot = panelists_signature(doc)
     return True
 

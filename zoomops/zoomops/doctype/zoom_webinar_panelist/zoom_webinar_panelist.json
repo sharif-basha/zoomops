@@ -8,6 +8,7 @@
   "panelist_name",
   "email",
   "join_url",
+  "invitation",
   "zoom_panelist_id"
  ],
  "fields": [
@@ -37,9 +38,17 @@
    "read_only": 1
   },
   {
+   "description": "Complete invitation for this panelist: topic, time, personal join link, webinar ID and passcode.",
+   "fieldname": "invitation",
+   "fieldtype": "Long Text",
+   "idx": 4,
+   "label": "Full Invitation",
+   "read_only": 1
+  },
+  {
    "fieldname": "zoom_panelist_id",
    "fieldtype": "Data",
-   "idx": 4,
+   "idx": 5,
    "label": "Zoom Panelist ID",
    "read_only": 1
   }
