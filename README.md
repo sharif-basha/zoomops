@@ -206,6 +206,7 @@ The regular sync imports **upcoming** meetings. To bring in meetings that alread
 - **Conflicts**: if the same field was changed in both Desk and Zoom, the meeting shows **Conflict**. Open it, click **Resolve Conflict**, compare, and choose **Keep Desk Version** or **Keep Zoom Version**.
 - **Cancel**: Actions → Cancel in Zoom. The record stays for audit and analytics.
 - **Attendance**: open a Meeting Instance for the chart and attendee table, or run **Meeting Attendance Detail**.
+- **Connections**: the bottom of every Zoom Meeting form lists, with counts, its runs (Zoom Meeting Instance), recordings, attendees (Zoom Participant Session), webinar registrants, sync conflicts and audit entries; click one to open the filtered list, or **+** to add. Each Zoom Meeting Instance lists its own attendees and recordings the same way.
 - **Check in Zoom**: on any meeting or webinar, fetches it from Zoom now and applies changes (time, topic, conversion to webinar, deletion) without waiting for the sync.
 - **Watching the day**: open the **Control Room**.
 
