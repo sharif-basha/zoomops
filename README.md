@@ -10,12 +10,13 @@ Built for Frappe v15 (also targets v16). Sized for about 10 separate Zoom accoun
 | --- | --- |
 | Accounts | One `Zoom Account` per Zoom account (Server-to-Server OAuth). Encrypted secrets, cached tokens with a refresh lock, **Test Connection**, **Sync Now** |
 | Meetings | Create / edit / cancel from Desk (scheduled, recurring, instant). Double-booking check per host. **Find Free Account** across all accounts. Start, join link, invitation copy |
-| One form for both | **Zoom Meeting** holds meetings *and* webinars: pick **Type = Meeting or Webinar** at the top and only the matching fields are shown. One list, one calendar, one Live Board |
+| One form for both | **Zoom Meeting** holds meetings *and* webinars: pick **Type = Meeting or Webinar** at the top and only the matching fields are shown. One list, one calendar, one Control Room |
 | Webinars | Create / edit / cancel webinars (one-off and recurring). Panelists with personal join links. Registration (auto or manual approval), registrant list with **Approve / Deny** in bulk, **Add Registrant**. Registered-vs-attended and no-show rate |
-| Sync | Webhooks for near-real-time updates. Polling every 15 minutes as a safety net. Three-way merge with conflict records you resolve side by side |
+| Sync | Webhooks for near-real-time updates when your server is reachable from the internet. Without webhooks, the 15-minute sync also picks up what is running now, today's finished runs, meetings deleted in Zoom and meetings converted to webinars. Three-way merge with conflict records you resolve side by side |
 | Attendance | Live join/leave from webhooks, then replaced by Zoom's participant report. Per-meeting metrics: unique attendees, peak concurrency, minutes attended, attendance %, late joiners. Daily usage rollups |
 | Reports | Account Usage Summary, Meeting Attendance Detail, Webinar Attendance, Host Activity, Sync Health |
-| Desk | ZoomOps workspace with number cards, charts, a calendar (colour per account) and a per-meeting insights chart |
+| Desk | **Zoom Control Room** page (live operations dashboard), ZoomOps workspace with number cards and charts, a calendar (colour per account) and a per-meeting insights chart |
+| Superset | Optional import bundles for Superset on ClickHouse (via `clickhouse_sync`): Zoom Analytics and a Zoom Control Room. See `superset/README.md` |
 | Security | Roles: ZoomOps Admin / Manager / User / Auditor. Record-level rules for ZoomOps Users. HMAC-verified webhooks |
 | Audit | Zoom API Log (every call, secrets redacted). Zoom Audit Trail (insert-only, hash-chained, verified nightly) |
 
@@ -170,6 +171,24 @@ Webinars need the **Zoom Webinars add-on licence** on the host. In ZoomOps, open
 
 **Upgrading from a version with a separate Zoom Webinar DocType**: `bench migrate` runs a patch that moves every webinar into Zoom Meeting (new names `ZM-…`), together with panelists, registrants, attendance and conflicts, then removes the old DocType. Old audit records are left unchanged; the old → new name mapping is recorded as an audit entry "Webinars Merged into Zoom Meeting".
 
+## Zoom Control Room
+
+One page for watching all accounts: **ZoomOps → Control Room**, or `/app/zoom-control-room`. It reads the live Frappe data (no ClickHouse needed) and refreshes every 30 seconds. Each user sees only the accounts and meetings their ZoomOps role allows. (It replaces the earlier Live Board; the old `/app/zoom-live-board` address redirects here.)
+
+- **Filters**: Zoom Account, Type (Meeting / Webinar), Host, and a period (default: last 7 days).
+- **Today and right now**: tiles for planned, running, completed, not held / overdue, people, hours delivered, accounts busy and still to come.
+- **Today by account**: a timeline row per account with today's sessions as bars and a red "now" line. Beside it: a live timer, people in the meeting and a Join link for what's running, or a countdown to the next session. Under the account name: today's count, done, next 7 days, sync problems, and a red flag if the Zoom connection needs attention.
+- **Running now** and **Starting in the next 2 hours** tables.
+- **Today's run sheet**: planned vs actual start and length. Red when more than 10 minutes late or attendance under 50%; amber when overrunning by more than 10 minutes.
+- **Needs attention**: not held, should be running, late start, overran, no attendees, low attendance, sync problem.
+- **Selected period**: sessions per day by outcome, hours planned vs delivered, how long people stayed, internal vs external, joining behaviour, completed sessions (plan vs actual), account and host scorecards, and the participant log (latest 500 on screen; the menu downloads the full log or today's run sheet as CSV).
+
+Without webhooks, "running now" and attendee data are up to 15 minutes behind Zoom, and the attendee list arrives after a meeting ends (paid Zoom plans).
+
+## Deleted or cancelled in Zoom
+
+When a meeting or webinar is deleted in Zoom, ZoomOps marks the record **Deleted Remotely** (it is kept for audit and analytics, and becomes read-only). This is picked up by the `meeting.deleted` / `webinar.deleted` webhooks, by the 15-minute sync, or immediately with **Check in Zoom** on the form. Each change is written to **Zoom Audit Trail** as "Meeting Deleted in Zoom" or "Webinar Deleted in Zoom".
+
 ## Importing past meetings
 
 The regular sync imports **upcoming** meetings. To bring in meetings that already happened, open a **Zoom Account** and click **Actions → Import Past Meetings…**, then choose 30, 90 or 180 days (Zoom keeps report data for about 6 months).
@@ -187,13 +206,15 @@ The regular sync imports **upcoming** meetings. To bring in meetings that alread
 - **Conflicts**: if the same field was changed in both Desk and Zoom, the meeting shows **Conflict**. Open it, click **Resolve Conflict**, compare, and choose **Keep Desk Version** or **Keep Zoom Version**.
 - **Cancel**: Actions → Cancel in Zoom. The record stays for audit and analytics.
 - **Attendance**: open a Meeting Instance for the chart and attendee table, or run **Meeting Attendance Detail**.
+- **Check in Zoom**: on any meeting or webinar, fetches it from Zoom now and applies changes (time, topic, conversion to webinar, deletion) without waiting for the sync.
+- **Watching the day**: open the **Control Room**.
 
 ## Scheduled jobs
 
 | When | Job |
 | --- | --- |
 | Every 5 min | Retry pending meeting pushes; finalize attendance for ended meetings; retry stuck webhooks |
-| Every 15 min | Sync hosts and upcoming meetings for every enabled account |
+| Every 15 min | For every enabled account: sync hosts and upcoming meetings, mark meetings deleted in Zoom, refresh what is running now, import today's finished runs |
 | 01:15 daily | Backfill past meeting instances (last 2 days, set in ZoomOps Settings) |
 | 02:30 daily | Daily usage rollups |
 | 03:00 daily | Delete logs past retention; verify the audit hash chain |
@@ -208,9 +229,26 @@ The regular sync imports **upcoming** meetings. To bring in meetings that alread
 | `invalid signature` in Zoom's webhook logs | The secret token was regenerated in Zoom; paste the new one into the Zoom Account |
 | No attendance after a meeting | Free (Basic) Zoom accounts have no participant report API; attendance then comes from webhooks only |
 | Nothing runs on schedule | `bench --site mysite.local enable-scheduler`, then check **Scheduled Job Log** |
+| `ModuleNotFoundError: No module named 'zoomops'` or old code still running after an update | The web server keeps the old code in memory. Restart: `sudo supervisorctl restart all`, or without sudo `kill -TERM $(pgrep -o -f "gunicorn.*frappe.app"); pkill -f "frappe worker"; pkill -f "frappe schedule"` |
+| `No module named 'zoneinfo'` / time zone errors | `./env/bin/pip install tzdata` in the bench folder, then restart |
+| Control Room is empty or out of date | Check the account's **Last Sync Result** and that the scheduler is enabled; press **Refresh** on the page |
 | Any other error | Desk → **Error Log**, and the **Zoom Webhook Event** list (Failed events have a **Retry** button) |
 
-## Upgrading to a new version of the zip
+## Updating
+
+If the app was installed from GitHub (`github.com/sharif-basha/zoomops`):
+
+```bash
+cd ~/frappe-bench/apps/zoomops && git pull
+cd ~/frappe-bench
+bench --site mysite.local migrate        # new DocTypes, pages and patches; refreshes the workspace
+bench --site mysite.local clear-cache
+sudo supervisorctl restart all           # production; in development stop and re-run bench start
+```
+
+Then hard-refresh the browser (Ctrl+Shift+R).
+
+If it was installed from the zip:
 
 ```bash
 cp /mnt/c/Users/<YourWindowsUser>/Downloads/zoomops.zip ~/
@@ -241,7 +279,7 @@ zoomops/
     ├── controllers.py      # validation for Zoom Meeting (meetings and webinars)
     ├── live_board.py       # today's per-account timeline (shown in the Control Room)
     ├── control_room.py     # data for the Zoom Control Room page
-    ├── patches/            # merge_webinars_into_meetings (upgrade from separate Zoom Webinar)
+    ├── patches/            # merge_webinars_into_meetings, fill_panelist_invitations
     ├── sync.py             # 15-minute reconcile, backfill
     ├── webhooks.py         # verified webhook inbox + event handlers
     ├── analytics.py        # attendance metrics, finalize, daily rollup
@@ -250,5 +288,6 @@ zoomops/
     ├── api.py              # whitelisted methods used by Desk buttons
     ├── tasks.py            # scheduler entry points
     ├── install.py, setup_desk.py
-    └── zoomops/            # module: 15 DocTypes, 5 reports, Live Board page
+    └── zoomops/            # module: 16 DocTypes (incl. child tables), 5 reports, Zoom Control Room page
+superset/                   # Superset import bundles + generators (see superset/README.md)
 ```
