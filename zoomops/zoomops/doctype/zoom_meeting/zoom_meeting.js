@@ -5,6 +5,7 @@ const ZOOMOPS_SYNC_COLORS = {
 	Conflict: "red",
 	Deleted: "darkgrey",
 	"Deleted Remotely": "darkgrey",
+	Completed: "blue",
 };
 
 frappe.ui.form.on("Zoom Meeting", {
@@ -40,7 +41,10 @@ frappe.ui.form.on("Zoom Meeting", {
 		z.show_alerts(frm);
 		z.poll_while_pending(frm);
 
-		const locked = ["Deleted", "Deleted Remotely"].includes(frm.doc.sync_status);
+		const locked = ["Deleted", "Deleted Remotely", "Completed"].includes(frm.doc.sync_status);
+		if (frm.doc.sync_status === "Completed") {
+			frm.dashboard.set_headline_alert(`<div class="text-muted">${__("Past session imported from Zoom's history. It can't be edited.")}</div>`);
+		}
 		if (locked) {
 			frm.set_read_only();
 			frm.disable_save();
@@ -96,7 +100,7 @@ const zoomops_session = {
 	add_buttons(frm) {
 		const doc = frm.doc;
 		const web = this.is_webinar(frm);
-		const deleted = ["Deleted", "Deleted Remotely"].includes(doc.sync_status);
+		const deleted = ["Deleted", "Deleted Remotely", "Completed"].includes(doc.sync_status);
 
 		if (frm.is_new() || !doc.zoom_meeting_id) {
 			frm.add_custom_button(__("Find Free Account"), () => this.find_free_account(frm));

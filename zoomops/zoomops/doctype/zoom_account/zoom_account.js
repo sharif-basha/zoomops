@@ -51,6 +51,45 @@ frappe.ui.form.on("Zoom Account", {
 			);
 
 			frm.add_custom_button(
+				__("Import Past Meetings…"),
+				() => {
+					const d = new frappe.ui.Dialog({
+						title: __("Import past meetings from Zoom"),
+						fields: [
+							{
+								fieldname: "days",
+								label: __("How far back"),
+								fieldtype: "Select",
+								options: [
+									{ label: __("Last 30 days"), value: "30" },
+									{ label: __("Last 90 days"), value: "90" },
+									{ label: __("Last 180 days (maximum)"), value: "180" },
+								],
+								default: "90",
+							},
+							{
+								fieldtype: "HTML",
+								options: `<p class="text-muted small">${__("Imports meetings that already happened, with their actual start, end and attendee count. Attendee lists follow within minutes for paid Zoom plans. Runs in the background; the result appears in Last Sync Result.")}</p>`,
+							},
+						],
+						primary_action_label: __("Import"),
+						primary_action: (values) => {
+							frappe.call({
+								method: "zoomops.api.import_history_now",
+								args: { account: frm.doc.name, days: values.days },
+								callback: () => {
+									d.hide();
+									frappe.show_alert({ message: __("History import queued"), indicator: "green" });
+								},
+							});
+						},
+					});
+					d.show();
+				},
+				__("Actions")
+			);
+
+			frm.add_custom_button(
 				__("Backfill Past Meetings (7 days)"),
 				() => {
 					frappe.call({

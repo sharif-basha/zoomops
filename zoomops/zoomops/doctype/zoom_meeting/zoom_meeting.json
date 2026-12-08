@@ -404,7 +404,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Sync Status",
-   "options": "Pending\nSynced\nFailed\nConflict\nDeleted\nDeleted Remotely",
+   "options": "Pending\nSynced\nFailed\nConflict\nDeleted\nDeleted Remotely\nCompleted",
    "read_only": 1
   },
   {

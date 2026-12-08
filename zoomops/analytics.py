@@ -45,6 +45,12 @@ def _merged_seconds(intervals):
 def compute_instance_metrics(instance_name):
     inst = frappe.get_doc("Zoom Meeting Instance", instance_name)
     sessions = frappe.get_all("Zoom Participant Session", filters={"meeting_instance": instance_name}, fields=SESSION_FIELDS)
+    if not sessions:
+        # no participant detail (e.g. free plan or history import): keep counts Zoom reported, refresh duration only
+        if inst.actual_start and inst.actual_end:
+            minutes = max((get_datetime(inst.actual_end) - get_datetime(inst.actual_start)).total_seconds() / 60, 0)
+            frappe.db.set_value("Zoom Meeting Instance", instance_name, "duration_min", round(minutes, 1))
+        return
     by_identity = _intervals(inst, sessions)
 
     events = []

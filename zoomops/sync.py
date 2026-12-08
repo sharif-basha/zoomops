@@ -1,5 +1,7 @@
 """Scheduled reconciliation with Zoom (safety net for missed webhooks) and backfills."""
 import frappe
+from datetime import timedelta
+
 from frappe.utils import add_days, cint, now_datetime
 
 from zoomops.exceptions import ZoomAPIError, ZoomError
@@ -181,3 +183,146 @@ def backfill_past_instances(account, days=None):
     client = ZoomClient(account, actor="Administrator", origin="Scheduler")
     _backfill_kind(client, account, MEETING, days)
     _backfill_kind(client, account, WEBINAR, days)
+
+
+# ---------------------------------------------------------------------------
+# History import: past meetings that only exist in Zoom
+# ---------------------------------------------------------------------------
+REPORT_TYPES = {1: "Instant", 2: "Scheduled", 3: "Recurring (No Fixed Time)", 4: "Instant", 8: "Recurring (Fixed Time)"}
+
+
+def _windows(days, size=30):
+    """(from, to) date strings in <=30-day windows, oldest first (Zoom's report limit is one month per call)."""
+    end = now_datetime().date()
+    start = end - timedelta(days=days)
+    out = []
+    cur = start
+    while cur <= end:
+        nxt = min(cur + timedelta(days=size - 1), end)
+        out.append((str(cur), str(nxt)))
+        cur = nxt + timedelta(days=1)
+    return out
+
+
+def _ensure_parent(client, account, row, host):
+    """Find or create the Zoom Meeting a past run belongs to. Returns its name."""
+    zoom_id = str(row.get("id") or "")
+    if not zoom_id:
+        return None
+    name = frappe.db.get_value("Zoom Meeting", {"zoom_meeting_id": zoom_id, "event_type": "Meeting"})
+    if name:
+        return name
+    try:  # still exists in Zoom (recurring, or not yet expired): import the full meeting
+        full = client.get(f"/meetings/{zoom_id}")
+        return upsert_from_remote(account, full, origin="Scheduler", client=client, kind=MEETING)
+    except ZoomAPIError as e:
+        if e.status not in (400, 404):
+            raise
+    start = from_zoom_time(row.get("start_time"))
+    doc = frappe.new_doc("Zoom Meeting")
+    doc.update(
+        {
+            "event_type": "Meeting",
+            "zoom_account": account,
+            "host": host,
+            "topic": row.get("topic") or f"Zoom meeting {zoom_id}",
+            "meeting_type": REPORT_TYPES.get(cint(row.get("type")), "Scheduled"),
+            "start_time": start,
+            "duration": cint(row.get("duration")) or 1,
+            "zoom_meeting_id": zoom_id,
+            "zoom_uuid": row.get("uuid"),
+            "source": "Zoom",
+            "sync_status": "Completed",
+            "last_synced_at": now_datetime(),
+        }
+    )
+    doc.flags.zoomops_from_sync = True
+    doc.insert(ignore_permissions=True, ignore_mandatory=True)
+    return doc.name
+
+
+def _ensure_run(account, row, parent, host):
+    uuid = row.get("uuid")
+    if not uuid or frappe.db.exists("Zoom Meeting Instance", {"zoom_uuid": uuid}):
+        return False
+    frappe.get_doc(
+        {
+            "doctype": "Zoom Meeting Instance",
+            "event_type": "Meeting",
+            "zoom_uuid": uuid,
+            "zoom_meeting": parent,
+            "zoom_meeting_id": str(row.get("id") or ""),
+            "zoom_account": account,
+            "host": host,
+            "topic": row.get("topic"),
+            "actual_start": from_zoom_time(row.get("start_time")),
+            "actual_end": from_zoom_time(row.get("end_time")),
+            "duration_min": cint(row.get("duration")),
+            "unique_participants": cint(row.get("participants_count")),
+            "status": "Ended",  # the 5-minute finalize job then pulls the attendee list
+        }
+    ).insert(ignore_permissions=True)
+    return True
+
+
+def _history_from_reports(client, account, host, days, counts):
+    for date_from, date_to in _windows(days):
+        rows = client.paginate(f"/report/users/{host}/meetings", "meetings",
+                               {"from": date_from, "to": date_to, "type": "past"})
+        for row in rows:
+            parent = _ensure_parent(client, account, row, host)
+            if parent and _ensure_run(account, row, parent, host):
+                counts["runs"] += 1
+        frappe.db.commit()
+
+
+def _history_from_previous_list(client, account, host, counts):
+    """Fallback without the report API: scheduled meetings Zoom still lists as previous."""
+    for item in client.paginate(f"/users/{host}/meetings", "meetings", {"type": "previous_meetings"}):
+        zoom_id = str(item.get("id"))
+        if frappe.db.exists("Zoom Meeting", {"zoom_meeting_id": zoom_id, "event_type": "Meeting"}):
+            continue
+        try:
+            full = client.get(f"/meetings/{zoom_id}")
+        except ZoomAPIError:
+            continue
+        if upsert_from_remote(account, full, origin="Scheduler", client=client, kind=MEETING):
+            counts["meetings"] += 1
+    frappe.db.commit()
+
+
+def import_history(account, days=90):
+    """Import past meetings (and their runs) for every host of an account, up to 180 days back."""
+    days = min(max(cint(days) or 90, 1), 180)
+    client = ZoomClient(account, actor="Administrator", origin="Scheduler")
+    before = frappe.db.count("Zoom Meeting", {"zoom_account": account})
+    counts = {"runs": 0, "meetings": 0}
+    problems = []
+    try:
+        hosts = sync_hosts(client, account)
+        for host in hosts:
+            try:
+                _history_from_reports(client, account, host, days, counts)
+            except ZoomAPIError as e:
+                problems.append(str(e))
+                try:
+                    _history_from_previous_list(client, account, host, counts)
+                except ZoomAPIError as e2:
+                    problems.append(str(e2))
+        # webinars: past webinars are already listed by the regular sync; add their runs
+        _backfill_kind(client, account, WEBINAR, days)
+        _backfill_kind(client, account, MEETING, days)
+        added = frappe.db.count("Zoom Meeting", {"zoom_account": account}) - before
+        status = f"History ({days} days): {added} meetings/webinars added, {counts['runs']} past runs imported"
+        if problems:
+            unique = list(dict.fromkeys(problems))
+            status += ". Zoom errors: " + " | ".join(unique[:2])
+        frappe.db.set_value("Zoom Account", account, {"last_sync": now_datetime(), "last_sync_status": status[:1000]},
+                            update_modified=False)
+        frappe.db.commit()
+    except ZoomError as e:
+        frappe.db.rollback()
+        frappe.db.set_value("Zoom Account", account,
+                            {"last_sync": now_datetime(), "last_sync_status": f"History import failed: {e}"[:1000]},
+                            update_modified=False)
+        frappe.db.commit()

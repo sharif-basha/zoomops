@@ -8,6 +8,7 @@ frappe.listview_settings["Zoom Meeting"] = {
 			Conflict: ["Conflict", "red"],
 			Deleted: ["Cancelled", "darkgrey"],
 			"Deleted Remotely": ["Deleted in Zoom", "darkgrey"],
+			Completed: ["Past", "blue"],
 		};
 		const [label, color] = map[doc.sync_status] || [doc.sync_status, "gray"];
 		return [__(label), color, `sync_status,=,${doc.sync_status}`];

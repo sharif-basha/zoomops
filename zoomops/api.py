@@ -8,7 +8,7 @@ from frappe.utils import add_to_date, cint, get_datetime
 from zoomops.audit import write_audit
 from zoomops.auth import invalidate_token
 from zoomops.exceptions import ZoomError
-from zoomops.meetings import DELETED_STATES, enqueue_push, kind_of
+from zoomops.meetings import DELETED_STATES, LOCKED_STATES, enqueue_push, kind_of
 from zoomops.zoom_client import ZoomClient
 
 EVENT_DOCTYPES = ("Zoom Meeting",)
@@ -63,6 +63,16 @@ def sync_account_now(account):
 
 
 @frappe.whitelist()
+def import_history_now(account, days=90):
+    frappe.get_doc("Zoom Account", account).check_permission("write")
+    days = min(max(cint(days) or 90, 1), 180)
+    frappe.enqueue("zoomops.sync.import_history", queue="long", timeout=7200, account=account, days=days,
+                   job_id=f"zoomops-history-{account}", deduplicate=True)
+    write_audit("Past Meetings Import Requested", "Zoom Account", account, account, after={"days": days})
+    return days
+
+
+@frappe.whitelist()
 def backfill_account_now(account, days=7):
     frappe.get_doc("Zoom Account", account).check_permission("write")
     frappe.enqueue("zoomops.sync.backfill_past_instances", queue="long", timeout=3000, account=account, days=cint(days) or 7)
@@ -84,6 +94,8 @@ def cancel_meeting(meeting, doctype="Zoom Meeting"):
     doc = _event_doc(doctype, meeting)
     if doc.sync_status in DELETED_STATES:
         frappe.throw(_("This is already cancelled."))
+    if doc.sync_status in LOCKED_STATES:
+        frappe.throw(_("Past sessions cannot be cancelled."))
     frappe.db.set_value(doctype, meeting, {"pending_action": "Delete", "sync_status": "Pending"}, update_modified=False)
     write_audit(f"{kind_of(doc).label} Cancellation Requested", doctype, meeting, doc.zoom_account, origin="Desk")
     enqueue_push(meeting, action="delete", doctype=doctype)

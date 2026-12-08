@@ -4,7 +4,7 @@ from frappe import _
 from frappe.utils import add_to_date, cint, get_datetime, get_system_timezone, now_datetime
 
 from zoomops.audit import write_audit
-from zoomops.meetings import DELETED_STATES, RECURRING_FIXED, enqueue_push, kind_of, local_canonical
+from zoomops.meetings import DELETED_STATES, LOCKED_STATES, RECURRING_FIXED, enqueue_push, kind_of, local_canonical
 from zoomops.utils import json_loads
 
 EVENT_TABLES = ("Zoom Meeting",)
@@ -113,6 +113,8 @@ class ZoomEventController:
     def mark_pending_if_changed(self):
         if self.sync_status in DELETED_STATES:
             frappe.throw(_("This was cancelled in Zoom and can no longer be edited."))
+        if self.sync_status == "Completed":
+            frappe.throw(_("This is a past session imported from Zoom's history and can no longer be edited."))
         changed = self.is_new() or local_canonical(self) != json_loads(self.base_snapshot, {})
         passcode_changed = not self.is_new() and self.has_value_changed("passcode")
         if not (changed or passcode_changed or self.extra_changed()):
@@ -142,7 +144,7 @@ class ZoomEventController:
 
     def on_trash(self):
         k = self._kind
-        if self.get(k.id_field) and self.sync_status not in DELETED_STATES:
+        if self.get(k.id_field) and self.sync_status not in LOCKED_STATES:
             frappe.throw(_("Cancel it in Zoom first (Actions → Cancel in Zoom), then delete this record."))
         write_audit(f"{k.label} Record Deleted", self.doctype, self.name, self.zoom_account,
                     before=local_canonical(self), origin="Desk")

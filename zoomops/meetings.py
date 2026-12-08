@@ -28,6 +28,8 @@ RECURRING_FIXED = "Recurring (Fixed Time)"
 RECUR_MAP = {"Daily": 1, "Weekly": 2, "Monthly": 3}
 RECUR_REV = {v: k for k, v in RECUR_MAP.items()}
 DELETED_STATES = ("Deleted", "Deleted Remotely")
+# "Completed" = a past meeting imported from Zoom's history that no longer exists as an editable meeting in Zoom
+LOCKED_STATES = DELETED_STATES + ("Completed",)
 APPROVAL_MAP = {"Automatically Approve": 0, "Manually Approve": 1, "No Registration": 2}
 APPROVAL_REV = {v: k for k, v in APPROVAL_MAP.items()}
 
@@ -376,7 +378,7 @@ def _push(doctype, name, action):
         return
     doc = frappe.get_doc(doctype, name)
     kind = kind_of(doc)
-    if doc.sync_status in DELETED_STATES:
+    if doc.sync_status in LOCKED_STATES:
         return
     if doc.sync_status == "Conflict" and action != "delete":
         return
@@ -516,6 +518,11 @@ def upsert_from_remote(account, obj, origin="Webhook", client=None, kind="meetin
                 enqueue_push(doc.name, doctype=kind.doctype)  # the push merges both sides
                 return doc.name
             if doc.sync_status in DELETED_STATES or doc.sync_status == "Conflict":
+                return doc.name
+            if doc.sync_status == "Completed":  # history record, but the meeting still exists in Zoom: refresh it
+                apply_remote_to_doc(doc, obj, client=client)
+                _mark_synced(doc, obj)
+                _save_from_sync(doc)
                 return doc.name
             if (json_loads(doc.base_snapshot, {}) == remote_flat
                     and local_canonical(doc) == remote_flat

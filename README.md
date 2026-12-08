@@ -166,6 +166,16 @@ Webinars need the **Zoom Webinars add-on licence** on the host. In ZoomOps, open
 
 **Upgrading from a version with a separate Zoom Webinar DocType**: `bench migrate` runs a patch that moves every webinar into Zoom Meeting (new names `ZM-…`), together with panelists, registrants, attendance and conflicts, then removes the old DocType. Old audit records are left unchanged; the old → new name mapping is recorded as an audit entry "Webinars Merged into Zoom Meeting".
 
+## Importing past meetings
+
+The regular sync imports **upcoming** meetings. To bring in meetings that already happened, open a **Zoom Account** and click **Actions → Import Past Meetings…**, then choose 30, 90 or 180 days (Zoom keeps report data for about 6 months).
+
+- Uses Zoom's usage report for each host (needs a paid plan and the report scope for user meetings; if Zoom refuses, the error names the scope to add). Without it, it falls back to the meetings Zoom still lists as *previous*.
+- Each past run becomes a **Zoom Meeting Instance** with actual start, end, duration and attendee count; the attendee list follows within minutes (finalize job).
+- Meetings that no longer exist in Zoom are created with status **Completed** (shown as *Past*): read-only history records. Ones that still exist in Zoom are imported as normal, editable meetings.
+- Past webinar runs are added for webinars already in ZoomOps.
+- The result is shown in **Last Sync Result**, e.g. *History (90 days): 37 meetings/webinars added, 112 past runs imported*.
+
 ## 7. Day-to-day use
 
 - **New meeting**: ZoomOps → New Meeting. Pick an account and host, or set the time first and click **Find Free Account** to see which accounts have a free licensed host. Save. The status shows **Pending** and turns **Synced** within a few seconds when the worker has created it in Zoom.
