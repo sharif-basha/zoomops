@@ -90,6 +90,34 @@ def sync_meeting_now(meeting, doctype="Zoom Meeting"):
 
 
 @frappe.whitelist()
+def check_in_zoom(meeting):
+    """Look the session up in Zoom now: refresh it, or mark it deleted if Zoom no longer has it."""
+    from zoomops.exceptions import ZoomAPIError
+    from zoomops.meetings import mark_deleted_remotely, upsert_from_remote
+
+    doc = _event_doc("Zoom Meeting", meeting, "read")
+    kind = kind_of(doc)
+    if not doc.zoom_meeting_id:
+        frappe.throw(_("This has not been created in Zoom yet."))
+    client = ZoomClient(doc.zoom_account, origin="Desk")
+    try:
+        remote = client.get(f"/{kind.api}/{doc.zoom_meeting_id}")
+    except ZoomAPIError as e:
+        if e.not_found:
+            mark_deleted_remotely(doc.zoom_meeting_id, origin="Desk", kind=kind.key)
+            frappe.db.commit()
+            return "deleted"
+        _throw_zoom(e)
+    except ZoomError as e:
+        _throw_zoom(e)
+    if doc.sync_status in ("Pending", "Conflict"):
+        return "pending"
+    upsert_from_remote(doc.zoom_account, remote, origin="API", client=client, kind=kind)
+    frappe.db.commit()
+    return "exists"
+
+
+@frappe.whitelist()
 def cancel_meeting(meeting, doctype="Zoom Meeting"):
     doc = _event_doc(doctype, meeting)
     if doc.sync_status in DELETED_STATES:

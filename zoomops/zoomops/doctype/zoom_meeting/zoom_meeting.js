@@ -147,6 +147,23 @@ const zoomops_session = {
 			if (!deleted) frm.add_custom_button(__("Add Registrant"), () => this.add_registrant(frm), __("Registrants"));
 		}
 
+		if (doc.zoom_meeting_id && !["Deleted", "Deleted Remotely"].includes(doc.sync_status)) {
+			frm.add_custom_button(
+				__("Check in Zoom"),
+				() =>
+					this.call("check_in_zoom", { meeting: doc.name }, (result) => {
+						const msg = {
+							deleted: __("Zoom no longer has this {0}. It is now marked as deleted in Zoom.", [this.label(frm).toLowerCase()]),
+							exists: __("Still exists in Zoom; details refreshed."),
+							pending: __("Still exists in Zoom. Your unsaved Desk changes are being sent."),
+						}[result];
+						frappe.show_alert({ message: msg || result, indicator: result === "deleted" ? "orange" : "green" });
+						frm.reload_doc();
+					}, { freeze: true }),
+				__("Actions")
+			);
+		}
+
 		if (!deleted) {
 			frm.add_custom_button(
 				__("Sync Now"),

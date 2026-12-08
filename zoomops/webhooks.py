@@ -122,7 +122,7 @@ def on_event_changed(account, obj, body):
     try:
         full = client.get(f"/{kind.api}/{zoom_id}")
     except ZoomAPIError as e:
-        if e.status == 404:
+        if e.not_found:
             mark_deleted_remotely(zoom_id, kind=kind.key)
             return
         raise

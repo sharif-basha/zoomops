@@ -55,35 +55,50 @@ def _sync_host_events(client, account, host, kind, params, problems):
         try:
             full = client.get(f"/{kind.api}/{zoom_id}")
         except ZoomAPIError as e:
-            if e.status == 404:
+            if e.not_found:
                 continue
             raise
         upsert_from_remote(account, full, origin="Scheduler", client=client, kind=kind)
         updated += 1
 
-    missing = frappe.get_all(
+    updated += detect_deleted(client, account, host, kind, seen)
+    return updated
+
+
+def detect_deleted(client, account, host, kind, seen):
+    """Mark sessions that Zoom no longer has as 'Deleted Remotely'.
+
+    Checks every synced session of this host that Zoom did not list, unless it ended
+    more than a day ago and is not recurring (Zoom drops those from its lists anyway).
+    """
+    recent = add_days(now_datetime(), -1)
+    rows = frappe.get_all(
         kind.doctype,
         filters={
             "event_type": kind.label,
             "zoom_account": account,
             "host": host,
             "sync_status": "Synced",
-            kind.type_field: ["in", [kind.type_rev[c] for c in kind.scheduled_types]],
-            "start_time": [">", now_datetime()],
             kind.id_field: ["is", "set"],
         },
-        fields=["name", kind.id_field],
+        fields=["name", kind.id_field, kind.type_field, "end_time", "start_time"],
+        limit_page_length=1000,
     )
-    for m in missing:
+    marked = 0
+    for m in rows:
         zoom_id = m.get(kind.id_field)
         if zoom_id in seen:
+            continue
+        recurring = (m.get(kind.type_field) or "").startswith("Recurring")
+        if not recurring and m.end_time and m.end_time < recent:
             continue
         try:
             client.get(f"/{kind.api}/{zoom_id}")
         except ZoomAPIError as e:
-            if e.status == 404:
+            if e.not_found:
                 mark_deleted_remotely(zoom_id, origin="Scheduler", kind=kind.key)
-    return updated
+                marked += 1
+    return marked
 
 
 def sync_account(account):
@@ -216,7 +231,7 @@ def _ensure_parent(client, account, row, host):
         full = client.get(f"/meetings/{zoom_id}")
         return upsert_from_remote(account, full, origin="Scheduler", client=client, kind=MEETING)
     except ZoomAPIError as e:
-        if e.status not in (400, 404):
+        if not (e.not_found or e.status == 400):
             raise
     start = from_zoom_time(row.get("start_time"))
     doc = frappe.new_doc("Zoom Meeting")

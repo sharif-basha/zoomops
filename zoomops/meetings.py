@@ -391,7 +391,7 @@ def _push(doctype, name, action):
                 try:
                     client.delete(f"/{kind.api}/{zoom_id}", params=kind.delete_params)
                 except ZoomAPIError as e:
-                    if e.status != 404:
+                    if not e.not_found:
                         raise
             doc.sync_status = "Deleted"
             doc.pending_action = ""
@@ -447,7 +447,7 @@ def _push(doctype, name, action):
         frappe.db.set_value(doctype, name, {"sync_status": "Pending", "sync_error": str(e)[:500]}, update_modified=False)
     except (ZoomAPIError, ZoomAuthError) as e:
         frappe.db.rollback()
-        if isinstance(e, ZoomAPIError) and e.status == 404 and zoom_id:
+        if isinstance(e, ZoomAPIError) and e.not_found and zoom_id:
             mark_deleted_remotely(zoom_id, origin="Desk", kind=kind.key)
             return
         frappe.db.set_value(doctype, name, {"sync_status": "Failed", "sync_error": str(e)[:500]}, update_modified=False)

@@ -24,3 +24,10 @@ class ZoomRateLimited(ZoomTransientError):
 
 class ZoomAPIError(ZoomError):
     """Zoom rejected the request (4xx). Retrying will not help."""
+
+    # Zoom error codes meaning "this meeting / webinar does not exist (any more)"
+    NOT_FOUND_CODES = {"3001"}
+
+    @property
+    def not_found(self):
+        return self.status == 404 or str(self.code) in self.NOT_FOUND_CODES
