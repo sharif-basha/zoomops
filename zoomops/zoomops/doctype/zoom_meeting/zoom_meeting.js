@@ -159,6 +159,7 @@ const zoomops_session = {
 					this.call("check_in_zoom", { meeting: doc.name }, (result) => {
 						const msg = {
 							deleted: __("Zoom no longer has this {0}. It is now marked as deleted in Zoom.", [this.label(frm).toLowerCase()]),
+							converted: __("Zoom converted this between meeting and webinar. This record now follows it (see the Activity log below)."),
 							exists: __("Still exists in Zoom; details refreshed."),
 							pending: __("Still exists in Zoom. Your unsaved Desk changes are being sent."),
 						}[result];

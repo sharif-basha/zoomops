@@ -165,6 +165,8 @@ Webinars need the **Zoom Webinars add-on licence** on the host. In ZoomOps, open
 - **After the webinar**: the run appears under **Runs & Attendance**; registrants show **Attended** and minutes; the **Webinar Attendance** report shows approved vs attended and the no-show rate.
 - **Lists**: the Zoom Meeting list has **Show → Meetings / Webinars / Both** buttons and a **Type** column; the calendar has a **Type** filter.
 
+**Meetings converted to webinars (or back) in Zoom**: when Zoom keeps the same ID, ZoomOps updates the *same* record: **Type** switches, the topic and settings follow Zoom, past runs stay linked, and the change is recorded in the form's **Activity** log and in **Zoom Audit Trail** as "Converted from Meeting to Webinar in Zoom". Detected by the 15-minute sync, **Check in Zoom**, or the `meeting.converted_to_webinar` / `webinar.converted_to_meeting` webhooks (add them to the event subscription).
+
 **Upgrading from a version with a separate Zoom Webinar DocType**: `bench migrate` runs a patch that moves every webinar into Zoom Meeting (new names `ZM-…`), together with panelists, registrants, attendance and conflicts, then removes the old DocType. Old audit records are left unchanged; the old → new name mapping is recorded as an audit entry "Webinars Merged into Zoom Meeting".
 
 ## Importing past meetings

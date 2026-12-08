@@ -5,7 +5,7 @@ from datetime import timedelta
 from frappe.utils import add_days, add_to_date, cint, now_datetime
 
 from zoomops.exceptions import ZoomAPIError, ZoomError
-from zoomops.meetings import MEETING, WEBINAR, mark_deleted_remotely, upsert_from_remote, upsert_host
+from zoomops.meetings import MEETING, WEBINAR, mark_deleted_remotely, resolve_missing, upsert_from_remote, upsert_host
 from zoomops.utils import from_zoom_time, normalize_zoom_time, to_zoom_time
 from zoomops.zoom_client import ZoomClient, encode_uuid
 
@@ -95,8 +95,7 @@ def detect_deleted(client, account, host, kind, seen):
         try:
             client.get(f"/{kind.api}/{zoom_id}")
         except ZoomAPIError as e:
-            if e.not_found:
-                mark_deleted_remotely(zoom_id, origin="Scheduler", kind=kind.key)
+            if e.not_found and resolve_missing(client, account, zoom_id, kind, origin="Scheduler") == "deleted":
                 marked += 1
     return marked
 
@@ -370,7 +369,7 @@ def refresh_now_window(client, account):
             obj = client.get(f"/{kind.api}/{r.zoom_meeting_id}")
         except ZoomAPIError as e:
             if e.not_found:
-                mark_deleted_remotely(r.zoom_meeting_id, origin="Scheduler", kind=kind.key)
+                resolve_missing(client, account, r.zoom_meeting_id, kind, origin="Scheduler")
             continue
         status = obj.get("status")
         if status == "started":

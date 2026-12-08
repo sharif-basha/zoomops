@@ -448,7 +448,7 @@ def _push(doctype, name, action):
     except (ZoomAPIError, ZoomAuthError) as e:
         frappe.db.rollback()
         if isinstance(e, ZoomAPIError) and e.not_found and zoom_id:
-            mark_deleted_remotely(zoom_id, origin="Desk", kind=kind.key)
+            resolve_missing(client, doc.zoom_account, zoom_id, kind, origin="Desk")
             return
         frappe.db.set_value(doctype, name, {"sync_status": "Failed", "sync_error": str(e)[:500]})
         write_audit(f"{kind.label} Sync Failed", doctype, name, doc.zoom_account,
@@ -543,6 +543,10 @@ def upsert_from_remote(account, obj, origin="Webhook", client=None, kind="meetin
             except Exception:
                 pass
 
+    converted = _convert_in_place(account, obj, kind, client, origin)
+    if converted:
+        return converted
+
     doc = frappe.new_doc(kind.doctype)
     doc.event_type = kind.label
     doc.zoom_account = account
@@ -560,6 +564,52 @@ def upsert_from_remote(account, obj, origin="Webhook", client=None, kind="meetin
 
 def upsert_meeting_from_remote(account, meeting, origin="Webhook", client=None):
     return upsert_from_remote(account, meeting, origin=origin, client=client, kind="meeting")
+
+
+def _convert_in_place(account, obj, kind, client, origin):
+    """Zoom converted a meeting to a webinar (or back) and kept its ID: update the same record."""
+    other = WEBINAR if kind is MEETING else MEETING
+    zoom_id = str(obj.get("id"))
+    name = frappe.db.get_value(kind.doctype, {kind.id_field: zoom_id, "event_type": other.label})
+    if not name:
+        return None
+    doc = frappe.get_doc(kind.doctype, name)
+    before = {"type": doc.event_type, "topic": doc.topic, "start_time": str(doc.start_time or ""),
+              "sync_status": doc.sync_status}
+    doc.event_type = kind.label
+    if kind is MEETING:  # webinar-only data does not apply any more
+        doc.set("panelists", [])
+        doc.approval_type = "No Registration"
+        doc.registration_url = ""
+    apply_remote_to_doc(doc, obj, client=client)
+    _mark_synced(doc, obj)
+    doc.pending_action = ""
+    _after_remote_write(doc, client, pushing=False)
+    _save_from_sync(doc)
+    write_audit(f"Converted from {other.label} to {kind.label} in Zoom", kind.doctype, doc.name, account,
+                before=before,
+                after={"type": doc.event_type, "topic": doc.topic, "start_time": str(doc.start_time or ""),
+                       "sync_status": doc.sync_status},
+                origin=origin)
+    return doc.name
+
+
+def resolve_missing(client, account, zoom_id, kind, origin="Scheduler"):
+    """Zoom no longer has this ID as `kind`. If it now exists as the other kind (converted), follow it;
+    otherwise mark it deleted. Returns "converted" or "deleted"."""
+    kind = KINDS[kind] if isinstance(kind, str) else kind
+    other = WEBINAR if kind is MEETING else MEETING
+    try:
+        obj = client.get(f"/{other.api}/{zoom_id}")
+    except ZoomAPIError:
+        obj = None
+    except ZoomError:
+        obj = None
+    if obj and str(obj.get("id")) == str(zoom_id):
+        upsert_from_remote(account, obj, origin=origin, client=client, kind=other)
+        return "converted"
+    mark_deleted_remotely(zoom_id, origin=origin, kind=kind.key)
+    return "deleted"
 
 
 def mark_deleted_remotely(zoom_id, origin="Webhook", kind="meeting"):

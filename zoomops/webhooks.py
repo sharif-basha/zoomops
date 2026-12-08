@@ -12,7 +12,7 @@ from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, now_datetime
 
 from zoomops.exceptions import ZoomAPIError, ZoomTransientError
-from zoomops.meetings import MEETING, WEBINAR, ensure_host, mark_deleted_remotely, upsert_from_remote
+from zoomops.meetings import MEETING, WEBINAR, ensure_host, mark_deleted_remotely, resolve_missing, upsert_from_remote
 from zoomops.utils import epoch_seconds, from_zoom_time, is_internal_email, sha256, user_for_email
 from zoomops.zoom_client import ZoomClient
 
@@ -123,7 +123,7 @@ def on_event_changed(account, obj, body):
         full = client.get(f"/{kind.api}/{zoom_id}")
     except ZoomAPIError as e:
         if e.not_found:
-            mark_deleted_remotely(zoom_id, kind=kind.key)
+            resolve_missing(client, account, zoom_id, kind, origin="Webhook")
             return
         raise
     upsert_from_remote(account, full, origin="Webhook", client=client, kind=kind)
@@ -133,7 +133,23 @@ def on_event_deleted(account, obj, body):
     if obj.get("occurrences"):
         on_event_changed(account, obj, body)  # only some occurrences were removed
     else:
-        mark_deleted_remotely(obj.get("id"), kind=_kind(body).key)
+        resolve_missing(_client(account), account, obj.get("id"), _kind(body), origin="Webhook")
+
+
+def on_converted(account, obj, body):
+    """meeting.converted_to_webinar / webinar.converted_to_meeting"""
+    target = WEBINAR if body.get("event") == "meeting.converted_to_webinar" else MEETING
+    zoom_id = obj.get("id")
+    if not zoom_id:
+        return
+    client = _client(account)
+    try:
+        full = client.get(f"/{target.api}/{zoom_id}")
+    except ZoomAPIError as e:
+        if e.not_found:
+            return
+        raise
+    upsert_from_remote(account, full, origin="Webhook", client=client, kind=target)
 
 
 def get_or_create_instance(account, obj, kind=MEETING):
@@ -309,6 +325,8 @@ HANDLERS = {
     "webinar.ended": on_ended,
     "webinar.participant_joined": on_participant_joined,
     "webinar.participant_left": on_participant_left,
+    "meeting.converted_to_webinar": on_converted,
+    "webinar.converted_to_meeting": on_converted,
     "webinar.registration_created": on_registration,
     "webinar.registration_approved": on_registration,
     "webinar.registration_denied": on_registration,

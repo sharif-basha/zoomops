@@ -93,7 +93,7 @@ def sync_meeting_now(meeting, doctype="Zoom Meeting"):
 def check_in_zoom(meeting):
     """Look the session up in Zoom now: refresh it, or mark it deleted if Zoom no longer has it."""
     from zoomops.exceptions import ZoomAPIError
-    from zoomops.meetings import mark_deleted_remotely, upsert_from_remote
+    from zoomops.meetings import resolve_missing, upsert_from_remote
 
     doc = _event_doc("Zoom Meeting", meeting, "read")
     kind = kind_of(doc)
@@ -104,9 +104,9 @@ def check_in_zoom(meeting):
         remote = client.get(f"/{kind.api}/{doc.zoom_meeting_id}")
     except ZoomAPIError as e:
         if e.not_found:
-            mark_deleted_remotely(doc.zoom_meeting_id, origin="Desk", kind=kind.key)
+            result = resolve_missing(client, doc.zoom_account, doc.zoom_meeting_id, kind, origin="Desk")
             frappe.db.commit()
-            return "deleted"
+            return result
         _throw_zoom(e)
     except ZoomError as e:
         _throw_zoom(e)
