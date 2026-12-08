@@ -13,6 +13,7 @@
  ],
  "fields": [
   {
+   "columns": 2,
    "fieldname": "panelist_name",
    "fieldtype": "Data",
    "idx": 1,
@@ -21,6 +22,7 @@
    "reqd": 1
   },
   {
+   "columns": 3,
    "fieldname": "email",
    "fieldtype": "Data",
    "idx": 2,
@@ -30,9 +32,11 @@
    "reqd": 1
   },
   {
+   "columns": 5,
    "fieldname": "join_url",
    "fieldtype": "Small Text",
    "idx": 3,
+   "in_list_view": 1,
    "label": "Join Link",
    "read_only": 1
   },
