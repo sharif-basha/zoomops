@@ -1,0 +1,36 @@
+{
+ "content": null,
+ "creation": "2026-12-08 18:40:00.000000",
+ "docstatus": 0,
+ "doctype": "Page",
+ "icon": "",
+ "idx": 0,
+ "modified": "2026-12-08 18:40:00.000000",
+ "modified_by": "Administrator",
+ "module": "ZoomOps",
+ "name": "zoom-control-room",
+ "owner": "Administrator",
+ "page_name": "zoom-control-room",
+ "roles": [
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "ZoomOps Admin"
+  },
+  {
+   "role": "ZoomOps Manager"
+  },
+  {
+   "role": "ZoomOps User"
+  },
+  {
+   "role": "ZoomOps Auditor"
+  }
+ ],
+ "script": null,
+ "standard": "Yes",
+ "style": null,
+ "system_page": 0,
+ "title": "Zoom Control Room"
+}

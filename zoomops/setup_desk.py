@@ -67,6 +67,7 @@ CHARTS = [
 ]
 
 SHORTCUTS = [
+    {"label": "Control Room", "type": "Page", "link_to": "zoom-control-room", "color": "Orange"},
     {"label": "Live Board", "type": "Page", "link_to": "zoom-live-board", "color": "Red"},
     {"label": "New Meeting", "type": "URL", "url": "/app/zoom-meeting/new?event_type=Meeting", "color": "Blue"},
     {"label": "Meetings & Webinars", "type": "DocType", "link_to": "Zoom Meeting", "doc_view": "List", "color": "Grey"},
@@ -78,6 +79,7 @@ SHORTCUTS = [
 
 CARDS = [
     ("Meetings", [
+        ("Page", "zoom-control-room", "Zoom Control Room"),
         ("Page", "zoom-live-board", "Zoom Live Board"),
         ("DocType", "Zoom Meeting"),
         ("DocType", "Zoom Meeting Instance"),
