@@ -450,7 +450,7 @@ def _push(doctype, name, action):
         if isinstance(e, ZoomAPIError) and e.not_found and zoom_id:
             mark_deleted_remotely(zoom_id, origin="Desk", kind=kind.key)
             return
-        frappe.db.set_value(doctype, name, {"sync_status": "Failed", "sync_error": str(e)[:500]}, update_modified=False)
+        frappe.db.set_value(doctype, name, {"sync_status": "Failed", "sync_error": str(e)[:500]})
         write_audit(f"{kind.label} Sync Failed", doctype, name, doc.zoom_account,
                     after={"error": str(e), "status": getattr(e, "status", None)}, origin="Desk", correlation_id=cid)
 
@@ -474,7 +474,6 @@ def create_conflict(doc, base, local_flat, remote_flat, fields):
         kind.doctype,
         doc.name,
         {"sync_status": "Conflict", "sync_error": _("Changed in both Desk and Zoom: {0}").format(", ".join(fields))},
-        update_modified=False,
     )
     write_audit("Sync Conflict Detected", kind.doctype, doc.name, doc.zoom_account,
                 before=remote_flat, after=local_flat, origin="System")

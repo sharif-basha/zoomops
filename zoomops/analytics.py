@@ -194,7 +194,7 @@ def update_registrant_attendance(webinar):
     for r in registrants:
         minutes = minutes_by_email.get((r.email or "").strip().lower(), 0)
         frappe.db.set_value("Zoom Webinar Registrant", r.name,
-                            {"attended": 1 if minutes else 0, "attended_minutes": round(minutes, 1)}, update_modified=False)
+                            {"attended": 1 if minutes else 0, "attended_minutes": round(minutes, 1)})
         attended += 1 if minutes else 0
     approved = len([r for r in registrants if r.status == "Approved"])
     for inst in instances:

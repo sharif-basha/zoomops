@@ -169,7 +169,7 @@ def _set_parent_status(kind, obj, status):
     if zoom_id:
         name = frappe.db.get_value(kind.doctype, {kind.id_field: zoom_id, "event_type": kind.label})
         if name:
-            frappe.db.set_value(kind.doctype, name, "zoom_status", status, update_modified=False)
+            frappe.db.set_value(kind.doctype, name, "zoom_status", status)
 
 
 def on_started(account, obj, body):

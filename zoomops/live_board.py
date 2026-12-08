@@ -68,7 +68,8 @@ def get_live_board(date=None):
                 ["start_time", "<", day_end],
                 ["end_time", ">", day_start],
             ],
-            fields=["name", "event_type", "topic", "zoom_account", "host", "start_time", "end_time", "duration", "join_url", "sync_status"],
+            fields=["name", "event_type", "topic", "zoom_account", "host", "start_time", "end_time", "duration", "join_url",
+                    "sync_status", "zoom_status"],
             order_by="start_time asc",
             limit_page_length=0,
         )
@@ -77,7 +78,7 @@ def get_live_board(date=None):
             live = next((x for x in runs if x.status == "Live"), None)
             done = next((x for x in runs if x.status in ("Ended", "Finalized")), None)
             start, end = get_datetime(r.start_time), get_datetime(r.end_time)
-            if live:
+            if live or r.zoom_status == "started":
                 state = "Live"
             elif done:
                 state = "Ended"
@@ -102,7 +103,7 @@ def get_live_board(date=None):
                 "join_url": r.join_url,
                 "sync_status": r.sync_status,
                 "live_instance": live.name if live else None,
-                "live_since_min": _minutes(live.actual_start, day_start) if live else None,
+                "live_since_min": _minutes(live.actual_start, day_start) if live else (_minutes(start, day_start) if state == "Live" else None),
                 "participants_now": live_counts.get(live.name, 0) if live else None,
                 "attended": (done.unique_participants if done else None),
             })

@@ -100,7 +100,7 @@ class ZoomLiveBoard {
 					<div class="zl-live">
 						<span class="zl-dot"></span><b>${__("LIVE")}</b>
 						<span class="zl-elapsed" data-since="${e.live_since_min}"></span>
-						· ${e.participants_now || 0} ${__("in meeting")}
+						${e.participants_now === null || e.participants_now === undefined ? "" : `· ${e.participants_now} ${__("in meeting")}`}
 						<div class="zl-topic">${esc(e.topic || "")}</div>
 					</div>`).join("")
 				: a.next

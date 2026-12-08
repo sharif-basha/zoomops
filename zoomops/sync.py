@@ -2,7 +2,7 @@
 import frappe
 from datetime import timedelta
 
-from frappe.utils import add_days, cint, now_datetime
+from frappe.utils import add_days, add_to_date, cint, now_datetime
 
 from zoomops.exceptions import ZoomAPIError, ZoomError
 from zoomops.meetings import MEETING, WEBINAR, mark_deleted_remotely, upsert_from_remote, upsert_host
@@ -43,7 +43,7 @@ def _sync_host_events(client, account, host, kind, params, problems):
             problems.append(f"{kind.label}s for {host}: {message}")
         return 0
     if kind is WEBINAR and remote_list:
-        frappe.db.set_value("Zoom Host", host, "webinar_licence", 1, update_modified=False)
+        frappe.db.set_value("Zoom Host", host, "webinar_licence", 1)
 
     for item in remote_list:
         zoom_id = str(item.get("id"))
@@ -117,7 +117,10 @@ def sync_account(account):
             webinars += _sync_host_events(client, account, host, WEBINAR, {}, problems)
             frappe.db.commit()
         sync_upcoming_registrants(account, client)
-        summary = f"{len(hosts)} hosts, {meetings} meetings and {webinars} webinars imported or updated"
+        live = refresh_now_window(client, account)
+        _backfill_kind(client, account, MEETING, 1)   # today's finished runs, without waiting for the nightly job
+        _backfill_kind(client, account, WEBINAR, 1)
+        summary = f"{len(hosts)} hosts, {meetings} meetings and {webinars} webinars imported or updated, {live} running now"
         if problems:
             unique = list(dict.fromkeys(p.split(": ", 1)[-1] for p in problems))
             status = f"Partial: {summary}. Zoom errors: " + " | ".join(unique[:3])
@@ -341,3 +344,38 @@ def import_history(account, days=90):
                             {"last_sync": now_datetime(), "last_sync_status": f"History import failed: {e}"[:1000]},
                             update_modified=False)
         frappe.db.commit()
+
+
+def refresh_now_window(client, account):
+    """Ask Zoom which sessions around the current time are running (works without webhooks).
+
+    Updates Zoom Meeting.zoom_status ('started' while running). Returns how many are running.
+    """
+    now = now_datetime()
+    rows = frappe.get_all(
+        "Zoom Meeting",
+        filters={
+            "zoom_account": account,
+            "sync_status": "Synced",
+            "zoom_meeting_id": ["is", "set"],
+            "start_time": ["between", [add_to_date(now, hours=-12), add_to_date(now, minutes=30)]],
+        },
+        fields=["name", "event_type", "zoom_meeting_id", "zoom_status"],
+        limit_page_length=200,
+    )
+    running = 0
+    for r in rows:
+        kind = WEBINAR if r.event_type == "Webinar" else MEETING
+        try:
+            obj = client.get(f"/{kind.api}/{r.zoom_meeting_id}")
+        except ZoomAPIError as e:
+            if e.not_found:
+                mark_deleted_remotely(r.zoom_meeting_id, origin="Scheduler", kind=kind.key)
+            continue
+        status = obj.get("status")
+        if status == "started":
+            running += 1
+        if status and status != r.zoom_status:
+            frappe.db.set_value("Zoom Meeting", r.name, "zoom_status", status)
+    frappe.db.commit()
+    return running
