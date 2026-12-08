@@ -97,7 +97,12 @@ def cleanup_old_logs():
         if days <= 0:
             continue
         cutoff = add_days(getdate(), -days)
-        frappe.db.delete(doctype, {"creation": ["<", cutoff]})
+        table = f"`tab{doctype}`"
+        while True:  # in chunks, so a large backlog never locks the table for long
+            frappe.db.sql(f"delete from {table} where creation < %s limit 5000", (cutoff,))
+            frappe.db.commit()
+            if not frappe.db.sql("select 1 from " + table + " where creation < %s limit 1", (cutoff,)):
+                break
     frappe.db.commit()
 
 

@@ -5,8 +5,9 @@ from datetime import timedelta
 from frappe.utils import add_days, add_to_date, cint, now_datetime
 
 from zoomops.exceptions import ZoomAPIError, ZoomError
-from zoomops.meetings import MEETING, WEBINAR, mark_deleted_remotely, resolve_missing, upsert_from_remote, upsert_host
-from zoomops.utils import from_zoom_time, normalize_zoom_time, to_zoom_time
+from zoomops.meetings import (MEETING, WEBINAR, mark_deleted_remotely, remote_canonical, resolve_missing,
+                              upsert_from_remote, upsert_host)
+from zoomops.utils import from_zoom_time, json_loads, normalize_zoom_time, to_zoom_time
 from zoomops.zoom_client import ZoomClient, encode_uuid
 
 
@@ -21,12 +22,25 @@ def sync_hosts(client, account):
     return hosts
 
 
+FULL_REFRESH_HOURS = 24
+
+
 def _differs(local, remote):
-    if (local.topic or "") != (remote.get("topic") or ""):
+    """Does Zoom's list entry differ from Desk, or has the record not been fully re-read for a day?
+
+    The list only carries topic, time, duration, time zone and agenda; settings, passcode and
+    recurrence changes made in Zoom are picked up by the daily full re-read."""
+    if (local.topic or "").strip() != (remote.get("topic") or "").strip():
         return True
     if cint(local.duration) != cint(remote.get("duration")):
         return True
     if remote.get("start_time") and to_zoom_time(local.start_time) != normalize_zoom_time(remote.get("start_time")):
+        return True
+    if "agenda" in remote and (local.agenda or "").strip() != (remote.get("agenda") or "").strip():
+        return True
+    if remote.get("timezone") and local.timezone and local.timezone != remote.get("timezone"):
+        return True
+    if not local.last_synced_at or local.last_synced_at < add_to_date(now_datetime(), hours=-FULL_REFRESH_HOURS):
         return True
     return False
 
@@ -43,13 +57,14 @@ def _sync_host_events(client, account, host, kind, params, problems):
             problems.append(f"{kind.label}s for {host}: {message}")
         return 0
     if kind is WEBINAR and remote_list:
-        frappe.db.set_value("Zoom Host", host, "webinar_licence", 1)
+        frappe.db.set_value("Zoom Host", host, "webinar_licence", 1, update_modified=False)
 
     for item in remote_list:
         zoom_id = str(item.get("id"))
         seen.add(zoom_id)
         local = frappe.db.get_value(kind.doctype, {kind.id_field: zoom_id, "event_type": kind.label},
-                                    ["name", "topic", "duration", "start_time"], as_dict=True)
+                                    ["name", "topic", "duration", "start_time", "agenda", "timezone", "last_synced_at"],
+                                    as_dict=True)
         if local and not _differs(local, item):
             continue
         try:
@@ -178,7 +193,9 @@ def _backfill_kind(client, account, kind, days):
                     continue
             start = from_zoom_time(details.get("start_time") or inst.get("start_time"))
             end = from_zoom_time(details.get("end_time"))
-            frappe.get_doc(
+            if not end and start and cint(details.get("duration")):
+                end = add_to_date(start, minutes=cint(details.get("duration")))
+            insert_instance(
                 {
                     "doctype": "Zoom Meeting Instance",
                     "event_type": kind.label,
@@ -190,11 +207,25 @@ def _backfill_kind(client, account, kind, days):
                     "topic": details.get("topic") or r.topic,
                     "actual_start": start,
                     "actual_end": end,
-                    "status": "Ended" if end else "Live",
+                    # Zoom lists only finished runs as past; Ended lets the finalize job fetch attendance
+                    "status": "Ended",
                     "duration_min": cint(details.get("duration")),
                 }
-            ).insert(ignore_permissions=True)
+            )
         frappe.db.commit()
+
+
+def insert_instance(values):
+    """Insert a Zoom Meeting Instance unless another job created the same run first (unique zoom_uuid)."""
+    existing = frappe.db.get_value("Zoom Meeting Instance", {"zoom_uuid": values.get("zoom_uuid")})
+    if existing:
+        return existing
+    try:
+        doc = frappe.get_doc({"doctype": "Zoom Meeting Instance", **values})
+        doc.insert(ignore_permissions=True)
+        return doc.name
+    except (frappe.DuplicateEntryError, frappe.UniqueValidationError):
+        return frappe.db.get_value("Zoom Meeting Instance", {"zoom_uuid": values.get("zoom_uuid")})
 
 
 def backfill_past_instances(account, days=None):
@@ -265,9 +296,8 @@ def _ensure_run(account, row, parent, host):
     uuid = row.get("uuid")
     if not uuid or frappe.db.exists("Zoom Meeting Instance", {"zoom_uuid": uuid}):
         return False
-    frappe.get_doc(
+    return bool(insert_instance(
         {
-            "doctype": "Zoom Meeting Instance",
             "event_type": "Meeting",
             "zoom_uuid": uuid,
             "zoom_meeting": parent,
@@ -281,8 +311,7 @@ def _ensure_run(account, row, parent, host):
             "unique_participants": cint(row.get("participants_count")),
             "status": "Ended",  # the 5-minute finalize job then pulls the attendee list
         }
-    ).insert(ignore_permissions=True)
-    return True
+    ))
 
 
 def _history_from_reports(client, account, host, days, counts):
@@ -374,7 +403,7 @@ def refresh_now_window(client, account):
             "zoom_meeting_id": ["is", "set"],
             "start_time": ["between", [add_to_date(now, hours=-12), add_to_date(now, minutes=30)]],
         },
-        fields=["name", "event_type", "zoom_meeting_id", "zoom_status"],
+        fields=["name", "event_type", "zoom_meeting_id", "zoom_status", "base_snapshot"],
         limit_page_length=200,
     )
     running = 0
@@ -386,10 +415,12 @@ def refresh_now_window(client, account):
             if e.not_found:
                 resolve_missing(client, account, r.zoom_meeting_id, kind, origin="Scheduler")
             continue
+        if json_loads(r.base_snapshot, {}) != remote_canonical(obj, kind):
+            upsert_from_remote(account, obj, origin="Scheduler", client=client, kind=kind)  # changed in Zoom
         status = obj.get("status")
         if status == "started":
             running += 1
         if status and status != r.zoom_status:
-            frappe.db.set_value("Zoom Meeting", r.name, "zoom_status", status)
+            frappe.db.set_value("Zoom Meeting", r.name, "zoom_status", status, update_modified=False)
     frappe.db.commit()
     return running

@@ -258,7 +258,11 @@ def _upsert_registrant(webinar, account, r, status):
     }
     name = frappe.db.get_value("Zoom Webinar Registrant", {"registrant_key": key})
     if name:
-        frappe.db.set_value("Zoom Webinar Registrant", name, values)
+        current = frappe.db.get_value("Zoom Webinar Registrant", name, list(values), as_dict=True)
+        changes = {k: v for k, v in values.items() if str(current.get(k) if current.get(k) is not None else "")
+                   != str(v if v is not None else "")}
+        if changes:
+            frappe.db.set_value("Zoom Webinar Registrant", name, changes)
     else:
         frappe.get_doc({"doctype": "Zoom Webinar Registrant", "registrant_key": key, **values}).insert(ignore_permissions=True)
 
@@ -266,7 +270,10 @@ def _upsert_registrant(webinar, account, r, status):
 def update_registrant_counts(webinar):
     total = frappe.db.count("Zoom Webinar Registrant", {"zoom_webinar": webinar, "status": ["in", ["Approved", "Pending"]]})
     pending = frappe.db.count("Zoom Webinar Registrant", {"zoom_webinar": webinar, "status": "Pending"})
-    frappe.db.set_value("Zoom Meeting", webinar, {"registrants_total": total, "registrants_pending": pending})
+    current = frappe.db.get_value("Zoom Meeting", webinar, ["registrants_total", "registrants_pending"], as_dict=True) or {}
+    if (current.get("registrants_total"), current.get("registrants_pending")) != (total, pending):
+        frappe.db.set_value("Zoom Meeting", webinar, {"registrants_total": total, "registrants_pending": pending},
+                            update_modified=False)
 
 
 def sync_registrants(webinar, client=None):

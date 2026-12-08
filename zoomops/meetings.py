@@ -246,10 +246,15 @@ def upsert_host(account, user):
     }
     if frappe.db.exists("Zoom Host", zoom_user_id):
         doc = frappe.get_doc("Zoom Host", zoom_user_id)
-        doc.update(values)
-        if not doc.frappe_user:
-            doc.frappe_user = user_for_email(email)
-        doc.save(ignore_permissions=True)
+        compare = {k: v for k, v in values.items() if k != "last_synced_at"}
+        new_user = None if doc.frappe_user else user_for_email(email)
+        if any(str(doc.get(k) or "") != str(v or "") for k, v in compare.items()) or new_user:
+            doc.update(values)
+            if new_user:
+                doc.frappe_user = new_user
+            doc.save(ignore_permissions=True)
+        else:
+            frappe.db.set_value("Zoom Host", zoom_user_id, "last_synced_at", values["last_synced_at"], update_modified=False)
     else:
         doc = frappe.get_doc({"doctype": "Zoom Host", "zoom_user_id": zoom_user_id, "frappe_user": user_for_email(email), **values})
         doc.insert(ignore_permissions=True)
@@ -363,14 +368,23 @@ def push_record(doctype, name, action="sync"):
     lock = get_lock(f"{doctype}:{name}", timeout=180, blocking_timeout=120)
     if not lock.acquire():
         raise ZoomTransientError(f"{doctype} {name} is locked by another sync; will retry")
+    creating = None
     try:
+        row = frappe.db.get_value(doctype, name, ["zoom_account", "zoom_meeting_id"], as_dict=True)
+        if row and not row.zoom_meeting_id and action != "delete":
+            creating = create_lock(row.zoom_account)  # held through the commit (see create_lock)
+            if not creating.acquire():
+                raise ZoomTransientError(f"{doctype} {name}: account busy importing; will retry")
         _push(doctype, name, action)
         frappe.db.commit()
     finally:
-        try:
-            lock.release()
-        except Exception:
-            pass
+        for held in (creating, lock):
+            if held is None:
+                continue
+            try:
+                held.release()
+            except Exception:
+                pass
 
 
 def _push(doctype, name, action):
@@ -516,7 +530,8 @@ def upsert_from_remote(account, obj, origin="Webhook", client=None, kind="meetin
             if doc.sync_status == "Pending":
                 enqueue_push(doc.name, doctype=kind.doctype)  # the push merges both sides
                 return doc.name
-            if doc.sync_status in DELETED_STATES or doc.sync_status == "Conflict":
+            if doc.sync_status in DELETED_STATES or doc.sync_status in ("Conflict", "Failed"):
+                # Failed = a Desk edit Zoom rejected; keep it for the user to fix instead of overwriting it
                 return doc.name
             if doc.sync_status == "Completed":  # history record, but the meeting still exists in Zoom: refresh it
                 apply_remote_to_doc(doc, obj, client=client)
@@ -528,6 +543,8 @@ def upsert_from_remote(account, obj, origin="Webhook", client=None, kind="meetin
                     and doc.join_url == obj.get("join_url")):
                 if _after_remote_write(doc, client, pushing=False):
                     _save_from_sync(doc)
+                else:
+                    frappe.db.set_value(kind.doctype, doc.name, "last_synced_at", now_datetime(), update_modified=False)
                 return doc.name  # echo of our own change, nothing new
             before = local_canonical(doc)
             apply_remote_to_doc(doc, obj, client=client)
@@ -547,6 +564,32 @@ def upsert_from_remote(account, obj, origin="Webhook", client=None, kind="meetin
     if converted:
         return converted
 
+    lock = create_lock(account)
+    if not lock.acquire():
+        raise ZoomTransientError(f"Another process is creating meetings in {account}; will retry")
+    try:
+        # A Desk push may have created this meeting in Zoom moments ago. Commit so the next read sees
+        # what other jobs have committed (a plain read in an open transaction sees an older snapshot).
+        # No row locks here: a locking read could block that push from saving the Zoom ID it just got.
+        frappe.db.commit()
+        existing = frappe.db.get_value(kind.doctype, {kind.id_field: zoom_id})
+        if existing:
+            return existing
+        return _create_from_remote(account, obj, kind, client, origin, remote_flat)
+    finally:
+        try:
+            lock.release()
+        except Exception:
+            pass
+
+
+def create_lock(account):
+    """Held while a meeting is created in Zoom from Desk and while a Zoom meeting is imported,
+    so the sync never imports a Desk meeting a second time while its push is still saving."""
+    return get_lock(f"zoom-create:{account}", timeout=300, blocking_timeout=120)
+
+
+def _create_from_remote(account, obj, kind, client, origin, remote_flat):
     doc = frappe.new_doc(kind.doctype)
     doc.event_type = kind.label
     doc.zoom_account = account

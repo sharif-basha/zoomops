@@ -14,6 +14,13 @@ from zoomops.utils import redact
 BASE_URL = "https://api.zoom.us/v2"
 
 
+def _log_reads():
+    try:
+        return bool(frappe.db.get_single_value("ZoomOps Settings", "log_read_calls", cache=True))
+    except Exception:
+        return True
+
+
 def encode_uuid(uuid):
     """Zoom requires UUIDs that start with '/' or contain '//' to be double-encoded."""
     uuid = str(uuid)
@@ -106,8 +113,10 @@ class ZoomClient:
 
     def _log(self, method, path, resp, started, json_body, error=None):
         try:
-            body = self._json(resp) if resp is not None else {}
             status = resp.status_code if resp is not None else 0
+            if method == "GET" and 0 < status < 400 and not error and not _log_reads():
+                return  # successful reads are not kept unless switched on (see ZoomOps Settings)
+            body = self._json(resp) if resp is not None else {}
             log = frappe.get_doc(
                 {
                     "doctype": "Zoom API Log",

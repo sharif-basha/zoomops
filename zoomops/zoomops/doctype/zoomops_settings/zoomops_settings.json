@@ -1,7 +1,7 @@
 {
  "actions": [],
  "allow_rename": 0,
- "creation": "2026-12-08 21:00:00.000000",
+ "creation": "2026-12-08 22:00:00.000000",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
@@ -17,6 +17,7 @@
   "backfill_days",
   "retention_section",
   "api_log_retention_days",
+  "log_read_calls",
   "webhook_event_retention_days",
   "cb_ret",
   "participant_retention_days",
@@ -115,29 +116,37 @@
    "label": "API Log Retention (days)"
   },
   {
+   "default": "0",
+   "description": "Off: Zoom API Log keeps every change and every error, but not successful reads (the 15-minute sync makes many). Turn on briefly when troubleshooting.",
+   "fieldname": "log_read_calls",
+   "fieldtype": "Check",
+   "idx": 13,
+   "label": "Log Successful Read Calls"
+  },
+  {
    "default": "30",
    "fieldname": "webhook_event_retention_days",
    "fieldtype": "Int",
-   "idx": 13,
+   "idx": 14,
    "label": "Webhook Event Retention (days)"
   },
   {
    "fieldname": "cb_ret",
    "fieldtype": "Column Break",
-   "idx": 14
+   "idx": 15
   },
   {
    "default": "0",
    "description": "0 = keep forever",
    "fieldname": "participant_retention_days",
    "fieldtype": "Int",
-   "idx": 15,
+   "idx": 16,
    "label": "Participant Data Retention (days)"
   },
   {
    "fieldname": "archive_section",
    "fieldtype": "Section Break",
-   "idx": 16,
+   "idx": 17,
    "label": "Recording Storage (NAS)"
   },
   {
@@ -145,7 +154,7 @@
    "description": "Download every finished Zoom cloud recording into the folder below (e.g. a Synology shared folder mounted on this server).",
    "fieldname": "archive_recordings",
    "fieldtype": "Check",
-   "idx": 17,
+   "idx": 18,
    "label": "Copy Recordings to Storage Folder"
   },
   {
@@ -153,54 +162,54 @@
    "description": "Absolute path on this server. Use Actions \u2192 Check Storage Folder once after mounting it.",
    "fieldname": "archive_root",
    "fieldtype": "Data",
-   "idx": 18,
+   "idx": 19,
    "label": "Storage Folder"
   },
   {
    "fieldname": "archive_status",
    "fieldtype": "Small Text",
-   "idx": 19,
+   "idx": 20,
    "label": "Storage Folder Check",
    "read_only": 1
   },
   {
    "fieldname": "cb_archive",
    "fieldtype": "Column Break",
-   "idx": 20
+   "idx": 21
   },
   {
    "default": "1",
    "fieldname": "archive_video",
    "fieldtype": "Check",
-   "idx": 21,
+   "idx": 22,
    "label": "Video (MP4)"
   },
   {
    "default": "1",
    "fieldname": "archive_audio",
    "fieldtype": "Check",
-   "idx": 22,
+   "idx": 23,
    "label": "Audio (M4A)"
   },
   {
    "default": "1",
    "fieldname": "archive_transcript",
    "fieldtype": "Check",
-   "idx": 23,
+   "idx": 24,
    "label": "Transcripts and Captions"
   },
   {
    "default": "1",
    "fieldname": "archive_chat",
    "fieldtype": "Check",
-   "idx": 24,
+   "idx": 25,
    "label": "Chat Files"
   },
   {
    "default": "0",
    "fieldname": "archive_other",
    "fieldtype": "Check",
-   "idx": 25,
+   "idx": 26,
    "label": "Other Files (timeline, summary)"
   },
   {
@@ -208,26 +217,26 @@
    "description": "0 = keep forever. Older copies are deleted from the storage folder nightly (the Zoom Recording record and Zoom's own copy stay). Minimum 1 month.",
    "fieldname": "archive_retention_months",
    "fieldtype": "Int",
-   "idx": 26,
+   "idx": 27,
    "label": "Keep Storage Copies For (months)"
   },
   {
    "fieldname": "audit_section",
    "fieldtype": "Section Break",
-   "idx": 27,
+   "idx": 28,
    "label": "Audit"
   },
   {
    "fieldname": "last_audit_verification",
    "fieldtype": "Datetime",
-   "idx": 28,
+   "idx": 29,
    "label": "Last Audit Chain Verification",
    "read_only": 1
   },
   {
    "fieldname": "last_audit_verification_result",
    "fieldtype": "Small Text",
-   "idx": 29,
+   "idx": 30,
    "label": "Result",
    "read_only": 1
   }
@@ -235,7 +244,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-08 21:00:00.000000",
+ "modified": "2026-12-08 22:00:00.000000",
  "modified_by": "Administrator",
  "module": "ZoomOps",
  "name": "ZoomOps Settings",

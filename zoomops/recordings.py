@@ -41,8 +41,9 @@ def _instance_for(account, host, item, kind):
     parent = frappe.db.get_value("Zoom Meeting", {"zoom_meeting_id": zoom_id, "event_type": kind.label}) if zoom_id else None
     start = from_zoom_time(item.get("start_time"))
     duration = cint(item.get("duration"))
-    doc = frappe.get_doc({
-        "doctype": "Zoom Meeting Instance",
+    from zoomops.sync import insert_instance
+
+    name = insert_instance({
         "event_type": kind.label,
         "zoom_uuid": uuid,
         "zoom_meeting_id": zoom_id,
@@ -55,8 +56,7 @@ def _instance_for(account, host, item, kind):
         "duration_min": duration or None,
         "status": "Ended",  # the finalize job then fetches the attendee report
     })
-    doc.insert(ignore_permissions=True)
-    return doc.name, parent
+    return name, parent
 
 
 def store_recording_item(account, host, item):

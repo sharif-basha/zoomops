@@ -122,8 +122,8 @@ def check_in_zoom(meeting):
         _throw_zoom(e)
     except ZoomError as e:
         _throw_zoom(e)
-    if doc.sync_status in ("Pending", "Conflict"):
-        return "pending"
+    if doc.sync_status in ("Pending", "Conflict", "Failed"):
+        return "pending"  # a Desk change is waiting or needs attention; Zoom's version is not applied over it
     upsert_from_remote(doc.zoom_account, remote, origin="API", client=client, kind=kind)
     frappe.db.commit()
     return "exists"

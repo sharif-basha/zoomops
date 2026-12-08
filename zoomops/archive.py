@@ -15,6 +15,7 @@ import os
 import re
 import shutil
 import socket
+import time
 import uuid
 
 import requests
@@ -29,7 +30,7 @@ from zoomops.utils import get_cache
 
 MARKER = ".zoomops-storage"
 MAX_ATTEMPTS = 5
-BATCH = 20
+BUDGET_SECONDS = 180
 CHUNK = 8 * 1024 * 1024
 
 TYPE_GROUPS = {
@@ -120,14 +121,34 @@ def queue_pending():
     for name in frappe.get_all("Zoom Recording", filters={"archive_status": "Downloading",
                                "modified": ["<", add_to_date(now_datetime(), hours=-3)]}, pluck="name"):
         frappe.db.set_value("Zoom Recording", name, "archive_status", "Pending")
-    rows = frappe.get_all(
-        "Zoom Recording",
-        filters={"archive_status": "Pending", "status": ["!=", "processing"], "archive_attempts": ["<", MAX_ATTEMPTS]},
-        pluck="name", order_by="recording_start desc", limit=BATCH,
-    )
-    for name in rows:
-        frappe.enqueue("zoomops.archive.archive_recording", queue="long", timeout=4 * 3600, name=name,
-                       job_id=f"zoomops-archive-{name}", deduplicate=True)
+    if frappe.db.exists("Zoom Recording", {"archive_status": "Pending", "status": ["!=", "processing"],
+                                           "archive_attempts": ["<", MAX_ATTEMPTS]}):
+        # One batch job at a time, so downloads never crowd out the 15-minute syncs on the long queue
+        frappe.enqueue("zoomops.archive.archive_batch", queue="long", timeout=4 * 3600,
+                       job_id="zoomops-archive-batch", deduplicate=True)
+
+
+def archive_batch(budget_seconds=BUDGET_SECONDS):
+    """Download pending files one after another for about `budget_seconds`, then stop.
+
+    Whatever is left waits for the next 5-minute run; jobs queued meanwhile (syncs,
+    attendance) run in between. A single large file may run past the budget.
+    """
+    started = time.monotonic()
+    tried = []
+    while time.monotonic() - started < budget_seconds:
+        try:
+            root()
+        except StorageUnavailable:
+            return  # NAS gone: stop; queue_pending reports it
+        filters = {"archive_status": "Pending", "status": ["!=", "processing"], "archive_attempts": ["<", MAX_ATTEMPTS]}
+        if tried:
+            filters["name"] = ["not in", tried]  # each file at most once per batch; failures wait for the next run
+        rows = frappe.get_all("Zoom Recording", filters=filters, pluck="name", order_by="recording_start desc", limit=1)
+        if not rows:
+            return
+        tried.append(rows[0])
+        archive_recording(rows[0])
 
 
 def archive_recording(name):
@@ -257,8 +278,8 @@ def retry(name):
     doc = frappe.get_doc("Zoom Recording", name)
     doc.check_permission("write")
     frappe.db.set_value("Zoom Recording", name, {"archive_status": "Pending", "archive_attempts": 0, "archive_error": ""})
-    frappe.enqueue("zoomops.archive.archive_recording", queue="long", timeout=4 * 3600, name=name,
-                   job_id=f"zoomops-archive-{name}", deduplicate=True)
+    frappe.enqueue("zoomops.archive.archive_batch", queue="long", timeout=4 * 3600,
+                   job_id="zoomops-archive-batch", deduplicate=True, enqueue_after_commit=True)
 
 
 @frappe.whitelist(methods=["GET"])

@@ -301,8 +301,8 @@ The regular sync imports **upcoming** meetings. To bring in meetings that alread
 
 | When | Job |
 | --- | --- |
-| Every 5 min | Retry pending meeting pushes; finalize attendance for ended meetings; retry stuck webhooks; queue recording downloads to the NAS |
-| Every 15 min | For every enabled account: sync hosts and upcoming meetings, mark meetings deleted in Zoom, refresh what is running now, import today's finished runs, pull the last 2 days of cloud recordings |
+| Every 5 min | Retry pending meeting pushes; finalize attendance for ended meetings; retry stuck webhooks; download pending recordings to the NAS (one batch job, about 3 minutes at a time, so syncs are not held up) |
+| Every 15 min | For every enabled account: sync hosts and upcoming meetings (each one is also fully re-read from Zoom at least once a day, so settings, passcode and recurrence changes made in Zoom arrive too), mark meetings deleted in Zoom, refresh what is running now, import today's finished runs, pull the last 2 days of cloud recordings |
 | 01:15 daily | Backfill past meeting instances (last 2 days, set in ZoomOps Settings) |
 | 02:30 daily | Daily usage rollups |
 | 03:00 daily | Delete storage copies past their retention; delete logs past retention; verify the audit hash chain |
@@ -320,6 +320,8 @@ The regular sync imports **upcoming** meetings. To bring in meetings that alread
 | `ModuleNotFoundError: No module named 'zoomops'` or old code still running after an update | The web server keeps the old code in memory. Restart: `sudo supervisorctl restart all`, or without sudo `kill -TERM $(pgrep -o -f "gunicorn.*frappe.app"); pkill -f "frappe worker"; pkill -f "frappe schedule"` |
 | `No module named 'zoneinfo'` / time zone errors | `./env/bin/pip install tzdata` in the bench folder, then restart |
 | Control Room is empty or out of date | Check the account's **Last Sync Result** and that the scheduler is enabled; press **Refresh** on the page |
+| A meeting shows **Failed** | Zoom rejected the last Desk change (see Last Sync Error). The sync leaves Failed records alone so your change is not overwritten: fix the field and save again, or use **Check in Zoom** after correcting it |
+| Need every Zoom call in Zoom API Log | Successful reads are not logged by default (changes and errors always are). Tick **Log Successful Read Calls** in ZoomOps Settings while troubleshooting |
 | Any other error | Desk → **Error Log**, and the **Zoom Webhook Event** list (Failed events have a **Retry** button) |
 
 ## Updating
