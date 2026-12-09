@@ -8,6 +8,11 @@ All notable changes to ZoomOps. Versions follow [semantic versioning](https://se
 
 Each version is a Git tag (`v1.0.0`, …) in `github.com/sharif-basha/zoomops`. How to install or roll back a version: see **Versions and updating** in the README.
 
+## [Unreleased]
+
+### Documentation
+- README restructured: purpose and scope, requirements, installation, configuration (every ZoomOps setting), usage, contributing, versioning, licence, support, security. Corrected the description of NAS downloads (one batch job).
+
 ## [1.0.0] - 2026-12-09
 
 First complete release. Everything below, plus these fixes from a review of the whole sync:

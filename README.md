@@ -1,96 +1,132 @@
 # ZoomOps for Frappe
 
-Manage meetings and webinars across several Zoom accounts from Frappe Desk: schedule, edit and cancel them; sync changes in both directions; track attendance; and keep an audit trail of every Zoom API call and meeting change.
+**Version 1.0.0** · Frappe v15 · MIT licence · [Changelog](CHANGELOG.md)
 
-Built for Frappe v15 (also targets v16). Sized for about 10 separate Zoom accounts, each connected with its own Server-to-Server OAuth app.
+> ZoomOps manages meetings and webinars across several Zoom accounts from one place in Frappe Desk. It schedules them, syncs changes both ways, tracks attendance, keeps recordings (optionally on your own NAS), and records every change in a tamper-evident audit trail.
 
-## What you get
+## Table of contents
 
-| Area | Included |
-| --- | --- |
-| Accounts | One `Zoom Account` per Zoom account (Server-to-Server OAuth). Encrypted secrets, cached tokens with a refresh lock, **Test Connection**, **Sync Now** |
-| Meetings | Create / edit / cancel from Desk (scheduled, recurring, instant). Double-booking check per host. **Find Free Account** across all accounts. Start, join link, invitation copy |
-| One form for both | **Zoom Meeting** holds meetings *and* webinars: pick **Type = Meeting or Webinar** at the top and only the matching fields are shown. One list, one calendar, one Control Room |
-| Webinars | Create / edit / cancel webinars (one-off and recurring). Panelists with personal join links. Registration (auto or manual approval), registrant list with **Approve / Deny** in bulk, **Add Registrant**. Registered-vs-attended and no-show rate |
-| Sync | Webhooks for near-real-time updates when your server is reachable from the internet. Without webhooks, the 15-minute sync also picks up what is running now, today's finished runs, meetings deleted in Zoom and meetings converted to webinars. Three-way merge with conflict records you resolve side by side |
-| Attendance | Live join/leave from webhooks, then replaced by Zoom's participant report. Per-meeting metrics: unique attendees, peak concurrency, minutes attended, attendance %, late joiners. Daily usage rollups |
-| Reports | Account Usage Summary, Meeting Attendance Detail, Webinar Attendance, Host Activity, Sync Health |
-| Desk | **Zoom Control Room** page (live operations dashboard), ZoomOps workspace with number cards and charts, a calendar (colour per account) and a per-meeting insights chart |
-| Superset | Optional import bundles for Superset on ClickHouse (via `clickhouse_sync`): Zoom Analytics and a Zoom Control Room. See `superset/README.md` |
-| Security | Roles: ZoomOps Admin / Manager / User / Auditor. Record-level rules for ZoomOps Users. HMAC-verified webhooks |
-| Audit | Zoom API Log (every call, secrets redacted). Zoom Audit Trail (insert-only, hash-chained, verified nightly) |
+- [Purpose and scope](#purpose-and-scope)
+- [Features](#features)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Configuration](#configuration)
+- [Usage](#usage)
+- [Contributing](#contributing)
+- [Versioning and changelog](#versioning-and-changelog)
+- [License](#license)
+- [Support](#support)
+- [Security](#security)
+- [Acknowledgements](#acknowledgements)
+- [Maintainers](#maintainers)
 
 ---
 
-## 1. Copy the app from Windows into WSL
+## Purpose and scope
 
-You need a working Frappe bench inside WSL (for example `~/frappe-bench` with a site such as `mysite.local`). Check it first:
+**Problem.** An organisation with many separate Zoom accounts (here about 10, each with its own licensed hosts) has no single view of what is scheduled, what is running, who attended, and where the recordings are. People log in to each account separately, double-book hosts and lose track of changes.
 
-```bash
-cd ~/frappe-bench && bench version
-```
+**Approach.** ZoomOps connects each Zoom account to Frappe with its own Server-to-Server OAuth app. Meetings and webinars become Frappe records that sync both ways with Zoom: by webhooks when the server is reachable from the internet, and by a 15-minute sync otherwise. Attendance, recordings and every change are stored in Frappe, so they can be reported on, permissioned and audited like any other business data.
 
-Then copy the zip from Windows into WSL and unzip it inside the bench's `apps` folder. Do this from the **WSL terminal**, not Windows Explorer. Unzipping inside Linux keeps file permissions correct and avoids stray `Zone.Identifier` files.
+**In scope**
 
-```bash
-# 1. Find your Windows user name if you are not sure
-ls /mnt/c/Users/
+- Several Zoom accounts in one Frappe site, each with its own credentials and admins
+- Meetings and webinars: create, edit, cancel, panelists, registrants, invitations
+- Two-way sync with conflict detection, deletion and meeting-to-webinar conversion handling
+- Attendance per run, daily usage, reports, a live Control Room and optional Superset dashboards
+- Cloud recordings in Frappe, with an optional copy on a NAS (e.g. Synology) and playback from there
+- Roles, record-level permissions and a hash-chained audit trail
 
-# 2. Copy the zip from your Windows Downloads folder into WSL
-cp /mnt/c/Users/<YourWindowsUser>/Downloads/zoomops.zip ~/
+**Out of scope**
 
-# 3. Unzip it into the bench's apps folder
-sudo apt-get install -y unzip        # only if unzip is missing
-unzip -o ~/zoomops.zip -d ~/frappe-bench/apps/
+- Zoom Phone, Zoom Rooms, chat and whiteboards
+- Changing Zoom account settings, users or licences (do that in Zoom)
+- Recordings saved on a host's own computer (Zoom's API cannot reach them)
+- Deleting anything in Zoom other than meetings and webinars you cancel from Desk
 
-# 4. Check: you should see pyproject.toml, README.md and a zoomops/ folder
-ls ~/frappe-bench/apps/zoomops
-```
+**Project status:** active development, used in production on Frappe v15.
 
-Do not run the bench from `/mnt/c/...`. Keep everything under your Linux home folder; it is much faster and avoids permission problems.
+## Features
 
-## 2. Install into your site
+| Area | What you get |
+| --- | --- |
+| Accounts | One **Zoom Account** per Zoom account. Encrypted secrets, cached tokens with a refresh lock, **Test Connection**, **Sync Now** |
+| Meetings | Create, edit and cancel from Desk (scheduled, recurring, instant). Double-booking check per host. **Find Free Account** across all accounts. Start, join link, invitation copy |
+| One form for both | **Zoom Meeting** holds meetings *and* webinars: choose **Type** at the top and only the matching fields show. One list, one calendar, one Control Room |
+| Webinars | One-off and recurring webinars. Panelists (bulk import, personal join links, full invitations). Registration with bulk **Approve / Deny**, **Add Registrant**, registered-vs-attended |
+| Sync | Webhooks when reachable; otherwise a 15-minute sync that also picks up running sessions, finished runs, deletions and conversions. Three-way merge with conflict records you resolve side by side |
+| Attendance | Join/leave per person, replaced by Zoom's participant report after each run. Unique attendees, peak, minutes, attendance %, late joiners, daily usage |
+| Recordings | Cloud recordings linked to their meeting and run; optional NAS copy with playback, access audit and retention |
+| Control Room | Live operations page: today's tiles, per-account timeline with timers, run sheet (plan vs actual), issues, charts, scorecards, participant log |
+| Reports | Account Usage Summary, Meeting Attendance Detail, Webinar Attendance, Host Activity, Sync Health |
+| Superset | Optional dashboard bundles for ClickHouse (via `clickhouse_sync`): Zoom Analytics, Zoom Schedule, Zoom Control Room. See `superset/README.md` |
+| Security and audit | Roles (Admin, Manager, User, Auditor), record-level rules, HMAC-verified webhooks, Zoom API Log, insert-only hash-chained Zoom Audit Trail verified nightly |
+
+## Requirements
+
+| Requirement | Version | Notes |
+| --- | --- | --- |
+| Frappe Framework | v15 | Tested on v15 alongside ERPNext and HRMS; v16 is targeted but not yet verified |
+| Python | 3.10+ | The bench's Python |
+| OS | Ubuntu / Debian Linux, or WSL 2 on Windows | Production: a Linux server with supervisor |
+| Background workers and scheduler | Running | `bench start` in development; supervisor (or systemd) in production |
+| Zoom | One Server-to-Server OAuth app per Zoom account | Created by the account owner or an admin. Attendance reports and cloud recordings need a paid Zoom plan; webinars need the Webinars add-on |
+| Public HTTPS address | Optional | Only for webhooks (near real time). Without it, the 15-minute sync is used |
+| ClickHouse + Superset | Optional | Only for the Superset dashboards (`clickhouse_sync` app) |
+| NAS share (NFS or SMB) | Optional | Only for storing recording files; Synology steps are below |
+
+## Installation
+
+### 1. Get the app
+
+**From GitHub (recommended).** The repository is private, so Git asks for your GitHub user name and a personal access token.
 
 ```bash
 cd ~/frappe-bench
-
-# Make it a git repo so bench tooling treats it like other apps
-cd apps/zoomops && git init -q && git add -A && git commit -qm "ZoomOps 0.1.0" && cd ../..
-
-# Install the Python package into the bench environment
-./env/bin/pip install -e apps/zoomops
-
-# Register the app with the bench (adds a line to sites/apps.txt if missing)
-grep -qx "zoomops" sites/apps.txt || { sed -i -e '$a\' sites/apps.txt; echo "zoomops" >> sites/apps.txt; }
-
-# Install on your site (replace mysite.local)
+bench get-app https://github.com/sharif-basha/zoomops --branch main
 bench --site mysite.local install-app zoomops
 bench --site mysite.local enable-scheduler
 bench --site mysite.local clear-cache
 ```
 
-Then start or restart the bench:
+To run a specific release instead of the latest code, see [Versioning and changelog](#versioning-and-changelog).
 
-- Development: `bench start` (this also runs the workers and scheduler)
-- Production: `sudo supervisorctl restart all` (or `bench restart`)
+**From a zip on WSL.** Copy and unzip from the **WSL terminal**, not Windows Explorer (keeps permissions correct, avoids `Zone.Identifier` files). Keep the bench under your Linux home folder, never under `/mnt/c/...`.
 
-Open Desk. You should see a **ZoomOps** workspace in the sidebar.
+```bash
+ls /mnt/c/Users/                                   # find your Windows user name
+cp /mnt/c/Users/<YourWindowsUser>/Downloads/zoomops.zip ~/
+unzip -o ~/zoomops.zip -d ~/frappe-bench/apps/     # sudo apt-get install -y unzip, if missing
+cd ~/frappe-bench
+cd apps/zoomops && git init -q && git add -A && git commit -qm "ZoomOps" && cd ../..
+./env/bin/pip install -e apps/zoomops
+grep -qx "zoomops" sites/apps.txt || { sed -i -e '$a\' sites/apps.txt; echo "zoomops" >> sites/apps.txt; }
+bench --site mysite.local install-app zoomops
+bench --site mysite.local enable-scheduler
+bench --site mysite.local clear-cache
+```
 
-## 3. Prepare each Zoom account (repeat 10 times)
+Replace `mysite.local` with your site name throughout.
 
-Do this once per Zoom account, signed in to [marketplace.zoom.us](https://marketplace.zoom.us) as that account's **owner or an admin** with permission to create Server-to-Server OAuth apps.
+### 2. Restart and verify
 
-1. **Develop → Build App → Server-to-Server OAuth App**. Name it `ZoomOps`.
+- Development: `bench start` (also runs workers and the scheduler)
+- Production: `sudo supervisorctl restart all`. Without sudo: `kill -TERM $(pgrep -o -f "gunicorn.*frappe.app"); pkill -f "frappe worker"; pkill -f "frappe schedule"`
+
+Open Desk: a **ZoomOps** workspace appears in the sidebar, and **Help → About** lists ZoomOps with its version. Check from the shell:
+
+```bash
+cd ~/frappe-bench/apps/zoomops && git describe --tags --always
+```
+
+### 3. Prepare each Zoom account (repeat for every account)
+
+Sign in to [marketplace.zoom.us](https://marketplace.zoom.us) as that account's **owner or an admin** allowed to create Server-to-Server OAuth apps.
+
+1. **Develop → Build App → Server-to-Server OAuth App**, named `ZoomOps`.
 2. On **App Credentials**, copy the **Account ID**, **Client ID** and **Client Secret**.
 3. On **Information**, fill in the required company and contact fields.
-4. On **Scopes**, add the scopes below. Zoom's scope picker uses granular names; search for these and tick the `:admin` variants:
-   - Meetings: view a meeting, list meetings, create, update and delete meetings, view meeting invitation
-   - Past meetings: view past meeting, list past meeting instances, list past meeting participants
-   - Users: view a user, list users
-   - Reports: view meeting participant report
-   - Recordings: list a user's recordings (needed for recordings without webhooks)
-
-   Exact scope names (always pick the `:admin` version, never `:master`):
+4. On **Scopes**, add these (always the `:admin` variant, never `:master`):
 
    | Area | Scopes |
    | --- | --- |
@@ -102,316 +138,362 @@ Do this once per Zoom account, signed in to [marketplace.zoom.us](https://market
    | Webinar registrants | `webinar:read:list_registrants:admin`, `webinar:write:registrant:admin`, `webinar:update:registrant_status:admin` |
    | Past webinars | `webinar:read:list_past_instances:admin`, `webinar:read:list_past_participants:admin` |
    | Reports | `report:read:list_meeting_participants:admin`, `report:read:list_webinar_participants:admin`, `report:read:webinar:admin` |
-   | Recordings | `cloud_recording:read:list_user_recordings:admin`; to copy files to the NAS also `cloud_recording:read:recording:admin` and `cloud_recording:read:list_recording_files:admin` |
+   | Recordings | `cloud_recording:read:list_user_recordings:admin`; to copy files to a NAS also `cloud_recording:read:recording:admin` and `cloud_recording:read:list_recording_files:admin` |
 
-   If Zoom later says *"does not contain scopes: [...]"*, add exactly the scope it names. On older apps that use classic scopes, add `meeting:read:admin`, `meeting:write:admin`, `webinar:read:admin`, `webinar:write:admin`, `user:read:admin`, `report:read:admin`, `recording:read:admin`.
-5. On **Feature**, turn on **Event Subscriptions**, click **Add Event Subscription**, and copy the **Secret Token** shown there. Leave this page open; you will paste the endpoint URL in step 4 below.
+   If Zoom later says *"does not contain scopes: [...]"*, add exactly the scope it names. Older apps with classic scopes need `meeting:read:admin`, `meeting:write:admin`, `webinar:read:admin`, `webinar:write:admin`, `user:read:admin`, `report:read:admin`, `recording:read:admin`.
+5. Optional (webhooks): on **Feature**, turn on **Event Subscriptions**, click **Add Event Subscription** and copy the **Secret Token**. Keep the page open for step 4.
+6. **Activate** the app.
 
-## 4. Connect the accounts in ZoomOps
+### 4. Connect the accounts in ZoomOps
 
-1. In Desk go to **Zoom Account → New**.
-2. Enter an Account Name (e.g. `Sales-1`), pick a calendar colour, and paste the **Account ID**, **Client ID**, **Client Secret** and **Webhook Secret Token**.
-3. Add yourself (and any owners) under **Account Admins**. Save.
-4. Copy the **Webhook Endpoint URL** shown on the form (Actions → Copy Webhook URL). Back in Zoom, paste it as the **Event notification endpoint URL**, click **Validate**, then add these events:
-   - Meeting: created, updated, deleted, started, ended, participant joined, participant left
-   - Webinar: created, updated, deleted, started, ended, participant joined, participant left, registration created, registration approved, registration denied, registration cancelled
-   - Recording: all recordings have completed (optional)
-   - User: created, updated (optional)
-5. Save the subscription, then **Activate** the app in Zoom.
-6. In ZoomOps click **Test Connection**. It pulls the account's users as Zoom Hosts. Then use **Actions → Sync Now** to import upcoming meetings, and **Backfill Past Meetings** to import the last 7 days of meetings that already happened.
+1. **Zoom Account → New**: enter an Account Name (e.g. `Sales-1`), a calendar colour, the **Account ID**, **Client ID**, **Client Secret** and (optional) **Webhook Secret Token**. Add yourself and other owners under **Account Admins**. Save.
+2. Click **Test Connection**. It imports the account's users as **Zoom Hosts** and shows the granted scopes.
+3. **Actions → Sync Now** imports upcoming meetings and webinars. **Actions → Import Past Meetings…** and **Actions → Import Recordings…** bring in history (see [Usage](#usage)).
+4. Webhooks (optional): copy the **Webhook Endpoint URL** (Actions → Copy Webhook URL), paste it in Zoom as the **Event notification endpoint URL**, click **Validate**, and add the events:
+   - Meeting: created, updated, deleted, started, ended, participant joined, participant left, converted to webinar
+   - Webinar: created, updated, deleted, started, ended, participant joined, participant left, converted to meeting, registration created, approved, denied, cancelled
+   - Recording: all recordings have completed
+   - User: created, updated
 
-### Webhooks need a public HTTPS address
+#### Webhooks need a public HTTPS address
 
-Zoom must be able to reach your site over the internet. A bench running in WSL on your PC is not reachable from the internet, so:
+Zoom must reach your site over the internet. Without that, everything still works through the 15-minute sync, only less immediately. To try webhooks from WSL, use a tunnel such as Cloudflare's quick tunnel:
 
-- **Without webhooks** everything still works, just slower: meetings sync every 15 minutes, and attendance is pulled from Zoom's reports after each meeting (paid Zoom plans only).
-- **For testing webhooks from WSL**, use a tunnel, for example Cloudflare's quick tunnel:
+```bash
+curl -L https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb -o cloudflared.deb
+sudo dpkg -i cloudflared.deb
+cloudflared tunnel --url http://localhost:8000
+bench use mysite.local
+bench --site mysite.local set-config host_name https://<your-tunnel>.trycloudflare.com
+```
 
-  ```bash
-  curl -L https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb -o cloudflared.deb
-  sudo dpkg -i cloudflared.deb
-  cloudflared tunnel --url http://localhost:8000
-  ```
+Re-save each Zoom Account so its Webhook Endpoint URL uses the tunnel address, and paste that into Zoom. Quick-tunnel addresses change on every restart; production needs a fixed domain with HTTPS.
 
-  It prints an `https://….trycloudflare.com` address. Then:
-
-  ```bash
-  bench use mysite.local                       # serve this site for any host name
-  bench --site mysite.local set-config host_name https://<your-tunnel>.trycloudflare.com
-  ```
-
-  Re-save each Zoom Account so its Webhook Endpoint URL uses the tunnel address, and paste that into Zoom. Quick-tunnel addresses change on every restart; for production deploy on a server with a fixed domain and HTTPS.
-
-## 5. Give people access
+### 5. Give people access
 
 Assign roles in **User → Roles**:
 
 | Role | Can do |
 | --- | --- |
-| ZoomOps Admin | Everything: accounts, settings, all meetings, logs |
-| ZoomOps Manager | All meetings and analytics. Narrow to some accounts with **User Permission** on `Zoom Account` |
+| ZoomOps Admin | Everything: accounts, settings, all meetings, logs, recording share links and passcodes |
+| ZoomOps Manager | All meetings, recordings and analytics. Narrow to some accounts with a **User Permission** on `Zoom Account` |
 | ZoomOps User | Create meetings; see and edit only meetings they own, host (Zoom Host → Frappe User), or whose account they administer |
 | ZoomOps Auditor | Read-only, including Audit Trail and API Log |
 
-Map Zoom hosts to Frappe users in **Zoom Host → Frappe User** (done automatically when emails match).
+Zoom hosts are matched to Frappe users by email automatically (**Zoom Host → Frappe User**).
 
-## 6. Webinars
-
-Meetings and webinars share one form: **Zoom Meeting**. Set **Type** to **Webinar** and the form shows the webinar fields (Registration, Panelists, webinar settings) and hides meeting-only ones (waiting room, join before host). Type is locked once the session exists in Zoom.
-
-Webinars need the **Zoom Webinars add-on licence** on the host. In ZoomOps, open each such host (**Zoom Host**) and tick **Has Webinar Licence**. It is also ticked automatically once the host has any webinar in Zoom. For webinars, the Host field and **Find Free Account** only offer licensed webinar hosts.
-
-- **New webinar**: ZoomOps → **New Webinar** (or New Meeting and set Type = Webinar). Set the time, choose **Registration** (No Registration / Automatically Approve / Manually Approve), add **Panelists** (name + email), save. When synced, the form shows the attendee join link and registration link, and each panelist row gets a personal join link.
-- **Panelists in bulk**: on a webinar, **Panelists → Import Panelists…** — paste a list (one per line: *Name, email*, or just the email; copying two columns from Excel works) or upload a CSV / Excel file with *Name* and *Email* columns. Choose to add to or replace the current list; invalid rows are listed, duplicates skipped. **Panelists → Download Template** gives a sample CSV. Save the webinar to send them to Zoom (in batches of 30). The table also supports Frappe's own Download / Upload.
-- **Panelist invitations**: once synced, every panelist row has a **Full Invitation** (topic, time, personal join link, webinar ID, passcode, dial-in numbers). **Panelists → Copy Panelist Invitations** copies all of them at once, ready to paste into email or WhatsApp. (Zoom also emails each panelist its own invitation.)
-- **Registrants**: Registrants → View Registrants. Tick people and use **Actions → Approve in Zoom / Deny in Zoom**. **Add Registrant** registers someone manually.
-- **After the webinar**: the run appears under **Runs & Attendance**; registrants show **Attended** and minutes; the **Webinar Attendance** report shows approved vs attended and the no-show rate.
-- **Lists**: the Zoom Meeting list has **Show → Meetings / Webinars / Both** buttons and a **Type** column; the calendar has a **Type** filter.
-
-**Meetings converted to webinars (or back) in Zoom**: when Zoom keeps the same ID, ZoomOps updates the *same* record: **Type** switches, the topic and settings follow Zoom, past runs stay linked, and the change is recorded in the form's **Activity** log and in **Zoom Audit Trail** as "Converted from Meeting to Webinar in Zoom". Detected by the 15-minute sync, **Check in Zoom**, or the `meeting.converted_to_webinar` / `webinar.converted_to_meeting` webhooks (add them to the event subscription).
-
-**Upgrading from a version with a separate Zoom Webinar DocType**: `bench migrate` runs a patch that moves every webinar into Zoom Meeting (new names `ZM-…`), together with panelists, registrants, attendance and conflicts, then removes the old DocType. Old audit records are left unchanged; the old → new name mapping is recorded as an audit entry "Webinars Merged into Zoom Meeting".
-
-## Zoom Control Room
-
-One page for watching all accounts: **ZoomOps → Control Room**, or `/app/zoom-control-room`. It reads the live Frappe data (no ClickHouse needed) and refreshes every 30 seconds. Each user sees only the accounts and meetings their ZoomOps role allows. (It replaces the earlier Live Board; the old `/app/zoom-live-board` address redirects here.)
-
-- **Filters**: Zoom Account, Type (Meeting / Webinar), Host, and a period (default: last 7 days).
-- **Today and right now**: tiles for planned, running, completed, not held / overdue, people, hours delivered, accounts busy and still to come.
-- **Today by account**: a timeline row per account with today's sessions as bars and a red "now" line. Beside it: a live timer, people in the meeting and a Join link for what's running, or a countdown to the next session. Under the account name: today's count, done, next 7 days, sync problems, and a red flag if the Zoom connection needs attention.
-- **Running now** and **Starting in the next 2 hours** tables.
-- **Today's run sheet**: planned vs actual start and length. Red when more than 10 minutes late or attendance under 50%; amber when overrunning by more than 10 minutes.
-- **Needs attention**: not held, should be running, late start, overran, no attendees, low attendance, sync problem.
-- **Selected period**: sessions per day by outcome, hours planned vs delivered, how long people stayed, internal vs external, joining behaviour, completed sessions (plan vs actual), account and host scorecards, and the participant log (latest 500 on screen; the menu downloads the full log or today's run sheet as CSV).
-
-Without webhooks, "running now" and attendee data are up to 15 minutes behind Zoom, and the attendee list arrives after a meeting ends (paid Zoom plans).
-
-## Recordings
-
-Zoom cloud recordings appear as **Zoom Recording** records, each linked to its Zoom Meeting and to the run it was made in. They show on the meeting's and the run's **Connections**, and in the **Zoom Recording** list (filter by account, host, type or meeting).
-
-- **New recordings**: every 15-minute sync pulls the last 2 days of recordings for every host. A file still *processing* in Zoom is updated to *completed* on a later sync. With webhooks, the `recording.completed` event adds them straight away.
-- **Older recordings**: open a **Zoom Account** → **Actions → Import Recordings…** and choose 30, 90, 180 or 365 days. Runs in the background; the result appears in **Last Sync Result**.
-- Each record has the topic, host, start and end, file type and size, status, the **Play URL**, the meeting's **Share URL** and the recording **Passcode**. Playing a recording follows the account's Zoom sharing settings.
-- Needs the scope `cloud_recording:read:list_user_recordings:admin` on each Zoom app and cloud recording on the Zoom plan. If the scope is missing, the sync still runs and **Last Sync Result** names the scope to add.
-- Recordings in Zoom's trash are skipped. Local recordings (saved on the host's computer) never reach Zoom's API.
-
-## Storing recordings on a Synology NAS
-
-ZoomOps can download every finished cloud recording (video, audio, transcripts and captions, chat) into a shared folder on a NAS and play it back from there. Zoom keeps its copy; ZoomOps never deletes anything in Zoom.
-
-### 1. On the Synology (DSM)
-
-1. **Control Panel → Shared Folder → Create**: name `zoom-recordings` on the volume you want (e.g. `volume1`).
-2. **Control Panel → File Services → NFS**: tick **Enable NFS service** (NFSv4.1).
-3. **Shared Folder → zoom-recordings → Edit → NFS Permissions → Create**:
-   - **Hostname or IP**: the IP of each Frappe server (for the WSL server, the Windows PC's IP), or your office subnet such as `192.168.1.0/24`
-   - **Privilege**: Read/Write · **Squash**: Map all users to admin · **Security**: sys
-   - Tick **Allow connections from non-privileged ports** (needed for WSL)
-   - The **Mount path** shown at the bottom (e.g. `/volume1/zoom-recordings`) is what you mount below.
-
-### 2. On each Frappe server (needs sudo)
-
-```bash
-sudo apt install -y nfs-common
-sudo mkdir -p /mnt/zoom-recordings
-sudo mount -t nfs -o vers=4.1 NAS_IP:/volume1/zoom-recordings /mnt/zoom-recordings
-touch /mnt/zoom-recordings/test && rm /mnt/zoom-recordings/test && echo writable
-# mount automatically after a restart
-echo 'NAS_IP:/volume1/zoom-recordings /mnt/zoom-recordings nfs vers=4.1,_netdev,nofail 0 0' | sudo tee -a /etc/fstab
-```
-
-On **WSL**, also make WSL mount it when it starts: add to `/etc/wsl.conf`
-
-```ini
-[boot]
-command = mount -a
-```
-
-then in Windows PowerShell run `wsl --shutdown` and reopen Ubuntu. If NFS will not connect from WSL, use SMB instead: enable **SMB** on the Synology, then
-
-```bash
-sudo apt install -y cifs-utils
-printf 'username=NAS_USER\npassword=NAS_PASSWORD\n' | sudo tee /root/.smb-zoom >/dev/null && sudo chmod 600 /root/.smb-zoom
-sudo mount -t cifs //NAS_IP/zoom-recordings /mnt/zoom-recordings -o credentials=/root/.smb-zoom,uid=$(id -u),gid=$(id -g),vers=3.0,iocharset=utf8
-```
-
-(type the NAS password into that file on the server yourself; use a NAS user with access to only this folder).
-
-### 3. In ZoomOps
-
-1. Add the scopes `cloud_recording:read:recording:admin` and `cloud_recording:read:list_recording_files:admin` to each Zoom app (if a download is refused, the recording's **Last Download Error** names the scope Zoom wants).
-2. **ZoomOps Settings → Recording Storage (NAS)**: tick **Copy Recordings to Storage Folder**, set **Storage Folder** to `/mnt/zoom-recordings`, choose the file types, **Save**.
-3. **Recording Storage → Check Storage Folder**: confirms the server can write there, shows free space and writes a marker file `.zoomops-storage` (do not delete it).
-4. **Recording Storage → Copy Existing Recordings** to copy what is already in ZoomOps. Use **Import Recordings…** on each Zoom Account first to bring in older ones.
-
-Turn storage on in **one** Frappe site only (both servers would otherwise download the same files; if they do share a folder, a file already saved is not downloaded twice).
-
-### How it works
-
-- Every 5 minutes up to 20 pending files are handed to background downloads (long queue). A file still *processing* in Zoom waits.
-- Files are saved as `Account/YYYY/MM/YYYY-MM-DD HHMM Topic/<recording type>_<id>.<ext>`, written under a temporary name, checked against Zoom's size, then renamed. Failed downloads are retried up to 5 times; then the recording shows **Failed** with **Retry Copy to Storage**.
-- If the NAS is not mounted, the marker file is missing and ZoomOps writes nothing (so it never fills the server's own disk); the reason is shown in **Storage Folder Check**.
-- Files Zoom offers no download for (such as AI summaries) are marked **Not Selected**.
-- On a **Zoom Recording**: **Storage Copy** (Pending / Downloading / Saved / Failed / Not Selected / Removed), **Stored As**, size and errors. Saved videos and audio play right on the form; **Play from Storage** and **Download from Storage** stream from the NAS with the same permissions as the record (seeking works). **Open in Zoom** still uses Zoom's link.
-
-### Access, audit and retention
-
-- **Share URL and Passcode** on a Zoom Recording are visible only to ZoomOps Admins and System Managers (together they let anyone watch the recording on Zoom).
-- **Every play and download** from storage writes a **Zoom Audit Trail** entry (*Recording Played* / *Recording Downloaded*) with the user, IP address, browser and file. One entry per person, recording and action within 30 minutes, so seeking in a video does not flood the trail.
-- **Keep Storage Copies For (months)** in ZoomOps Settings (0 = forever). Every night at 03:00 copies older than that are deleted from the storage folder, the recording is marked **Removed**, and each deletion is written to the audit trail as *Recording Copy Removed (Retention)*. The Zoom Recording record and Zoom's own copy are not touched. Files deleted over NFS bypass the Synology recycle bin; use snapshots (below) if you need a safety net.
-
-### Securing the NAS share
-
-The server has full read/write access to `zoom-recordings` (NFS with *Map all users to admin*), so protect the folder on the NAS side:
-
-1. **NFS Permissions**: keep only the rule for the Frappe server's IP; remove subnet rules or make them Read only.
-2. **Firewall** (Control Panel → Security → Firewall): allow NFS (ports 111, 2049, 892) only from the Frappe server.
-3. **Quota** (Shared Folder → Edit → Advanced) so the folder cannot fill the volume.
-4. **Snapshots**: install **Snapshot Replication**, schedule snapshots of `zoom-recordings`, and mark them **immutable** (DSM 7.2+). A compromised server can then delete files but not the snapshots. Optionally replicate to a second NAS or site.
-5. NFSv3 is unencrypted on the network. Keep the server and NAS on a trusted network segment; for encryption in transit use NFS with Kerberos (krb5p) or SMB3 with encryption.
-6. Decide a retention period with whoever owns data protection (recordings contain personal data) and set it above.
-
-## Deleted or cancelled in Zoom
-
-When a meeting or webinar is deleted in Zoom, ZoomOps marks the record **Deleted Remotely** (it is kept for audit and analytics, and becomes read-only). This is picked up by the `meeting.deleted` / `webinar.deleted` webhooks, by the 15-minute sync, or immediately with **Check in Zoom** on the form. Each change is written to **Zoom Audit Trail** as "Meeting Deleted in Zoom" or "Webinar Deleted in Zoom".
-
-## Importing past meetings
-
-The regular sync imports **upcoming** meetings. To bring in meetings that already happened, open a **Zoom Account** and click **Actions → Import Past Meetings…**, then choose 30, 90 or 180 days (Zoom keeps report data for about 6 months).
-
-- Uses Zoom's usage report for each host (needs a paid plan and the report scope for user meetings; if Zoom refuses, the error names the scope to add). Without it, it falls back to the meetings Zoom still lists as *previous*.
-- Each past run becomes a **Zoom Meeting Instance** with actual start, end, duration and attendee count; the attendee list follows within minutes (finalize job).
-- Meetings that no longer exist in Zoom are created with status **Completed** (shown as *Past*): read-only history records. Ones that still exist in Zoom are imported as normal, editable meetings.
-- Past webinar runs are added for webinars already in ZoomOps.
-- The result is shown in **Last Sync Result**, e.g. *History (90 days): 37 meetings/webinars added, 112 past runs imported*.
-
-## 7. Day-to-day use
-
-- **New meeting**: ZoomOps → New Meeting. Pick an account and host, or set the time first and click **Find Free Account** to see which accounts have a free licensed host. Save. The status shows **Pending** and turns **Synced** within a few seconds when the worker has created it in Zoom.
-- **Edit**: change the form and save. Changes made in Zoom flow back by webhook or the 15-minute sync.
-- **Conflicts**: if the same field was changed in both Desk and Zoom, the meeting shows **Conflict**. Open it, click **Resolve Conflict**, compare, and choose **Keep Desk Version** or **Keep Zoom Version**.
-- **Cancel**: Actions → Cancel in Zoom. The record stays for audit and analytics.
-- **Attendance**: open a Meeting Instance for the chart and attendee table, or run **Meeting Attendance Detail**.
-- **Connections**: the bottom of every Zoom Meeting form lists, with counts, its runs (Zoom Meeting Instance), recordings, attendees (Zoom Participant Session), webinar registrants, sync conflicts and audit entries; click one to open the filtered list, or **+** to add. Each Zoom Meeting Instance lists its own attendees and recordings the same way.
-- **Check in Zoom**: on any meeting or webinar, fetches it from Zoom now and applies changes (time, topic, conversion to webinar, deletion) without waiting for the sync.
-- **Watching the day**: open the **Control Room**.
-
-## Scheduled jobs
-
-| When | Job |
-| --- | --- |
-| Every 5 min | Retry pending meeting pushes; finalize attendance for ended meetings; retry stuck webhooks; download pending recordings to the NAS (one batch job, about 3 minutes at a time, so syncs are not held up) |
-| Every 15 min | For every enabled account: sync hosts and upcoming meetings (each one is also fully re-read from Zoom at least once a day, so settings, passcode and recurrence changes made in Zoom arrive too), mark meetings deleted in Zoom, refresh what is running now, import today's finished runs, pull the last 2 days of cloud recordings |
-| 01:15 daily | Backfill past meeting instances (last 2 days, set in ZoomOps Settings) |
-| 02:30 daily | Daily usage rollups |
-| 03:00 daily | Delete storage copies past their retention; delete logs past retention; verify the audit hash chain |
-
-## Troubleshooting
-
-| Symptom | Check |
-| --- | --- |
-| Meeting stays **Pending** | Workers must be running (`bench start` in dev, supervisor in production). Look at the meeting's Last Sync Error, then **Zoom API Log** |
-| Test Connection says credentials rejected | Re-copy Account ID / Client ID / Secret; make sure the Zoom app is **activated** |
-| Zoom says "URL validation failed" | The Webhook Secret Token in ZoomOps must match Zoom's, the account must be saved first, and the URL must be reachable over HTTPS |
-| `invalid signature` in Zoom's webhook logs | The secret token was regenerated in Zoom; paste the new one into the Zoom Account |
-| No attendance after a meeting | Free (Basic) Zoom accounts have no participant report API; attendance then comes from webhooks only |
-| Nothing runs on schedule | `bench --site mysite.local enable-scheduler`, then check **Scheduled Job Log** |
-| `ModuleNotFoundError: No module named 'zoomops'` or old code still running after an update | The web server keeps the old code in memory. Restart: `sudo supervisorctl restart all`, or without sudo `kill -TERM $(pgrep -o -f "gunicorn.*frappe.app"); pkill -f "frappe worker"; pkill -f "frappe schedule"` |
-| `No module named 'zoneinfo'` / time zone errors | `./env/bin/pip install tzdata` in the bench folder, then restart |
-| Control Room is empty or out of date | Check the account's **Last Sync Result** and that the scheduler is enabled; press **Refresh** on the page |
-| A meeting shows **Failed** | Zoom rejected the last Desk change (see Last Sync Error). The sync leaves Failed records alone so your change is not overwritten: fix the field and save again, or use **Check in Zoom** after correcting it |
-| Need every Zoom call in Zoom API Log | Successful reads are not logged by default (changes and errors always are). Tick **Log Successful Read Calls** in ZoomOps Settings while troubleshooting |
-| Any other error | Desk → **Error Log**, and the **Zoom Webhook Event** list (Failed events have a **Retry** button) |
-
-## Versions and updating
-
-ZoomOps is versioned with Git tags (`v1.0.0`, `v1.1.0`, …). What changed in each version is in **CHANGELOG.md**; GitHub lists the tags under **Releases → Tags**. The installed version shows in Frappe under **Help → About** (Installed Apps).
-
-- **1.0.x**: fixes only. **1.x.0**: new features, usually needs `migrate`. **2.0.0**: something you must act on; the changelog says what.
-
-### See what a server runs
-
-```bash
-cd ~/frappe-bench/apps/zoomops && git describe --tags --always
-```
-
-`v1.0.0` means exactly that release; `v1.0.0-3-gabc1234` means 3 commits after it (not a release).
-
-### Install a version (recommended)
-
-```bash
-cd ~/frappe-bench/apps/zoomops
-git fetch --tags origin
-git checkout v1.0.0                      # the version from CHANGELOG.md you want
-cd ~/frappe-bench
-bench --site mysite.local migrate        # new fields, pages and patches; refreshes the workspace
-bench --site mysite.local clear-cache
-sudo supervisorctl restart all           # production; in development stop and re-run bench start
-```
-
-Then hard-refresh the browser (Ctrl+Shift+R). Git says the server is in "detached HEAD" state: that is normal when you check out a tag. For the next version, repeat with the new tag.
-
-### Roll back
-
-Run the same commands with the previous tag (e.g. `git checkout v0.7.0`), then `migrate` and restart. Rolling back does not undo database changes: fields a newer version added stay (unused), and data written meanwhile is kept. Take a backup before installing a major version: `bench --site mysite.local backup --with-files`.
-
-### Follow the latest code instead
-
-```bash
-cd ~/frappe-bench/apps/zoomops && git checkout main && git pull
-```
-
-then `migrate`, `clear-cache` and restart as above. `main` can contain changes not yet released.
-
-### Installed from the zip
-
-```bash
-cp /mnt/c/Users/<YourWindowsUser>/Downloads/zoomops.zip ~/
-unzip -o ~/zoomops.zip -d ~/frappe-bench/apps/
-cd ~/frappe-bench
-bench --site mysite.local migrate
-bench --site mysite.local clear-cache
-bench restart                            # or stop and re-run bench start
-```
-
-### Making a new version (for developers)
-
-1. Add the changes under a new heading in `CHANGELOG.md` (newest at the top).
-2. Set `__version__` in `zoomops/__init__.py` to the same number.
-3. Commit, then tag and push: `git tag -a v1.1.0 -m "ZoomOps 1.1.0" && git push origin main v1.1.0`.
-
-## Uninstall
+### Uninstall
 
 ```bash
 bench --site mysite.local uninstall-app zoomops
 ```
 
-## App layout
+This removes ZoomOps' DocTypes and data from the site. Recording files on a NAS are not touched. Take a backup first: `bench --site mysite.local backup --with-files`.
+
+## Configuration
+
+Credentials are stored per **Zoom Account** (encrypted). Everything else is in **ZoomOps Settings**:
+
+| Setting | Default | What it controls |
+| --- | --- | --- |
+| Default Meeting Time Zone | system time zone | IANA name for new meetings, e.g. `Asia/Kolkata` |
+| Internal Email Domains | (none) | One per line; matching participants count as internal |
+| Auto-merge Non-conflicting Edits | on | When both Desk and Zoom changed a meeting, merge edits to different fields automatically |
+| Allow Overlapping Meetings for a Host | off | Switches off the double-booking check |
+| Finalize Attendance After (minutes) | 15 | Wait after a run ends before fetching Zoom's participant report |
+| Nightly Backfill Window (days) | 2 | How far back the nightly job looks for missed runs |
+| API Log Retention (days) | 90 | Older Zoom API Log rows are deleted nightly |
+| Log Successful Read Calls | off | Off: the API log keeps changes and errors only. Turn on briefly when troubleshooting |
+| Webhook Event Retention (days) | 30 | Older webhook events are deleted nightly |
+| Participant Data Retention (days) | 0 (forever) | Older attendance rows are deleted nightly |
+| Copy Recordings to Storage Folder | off | Download recording files to the folder below |
+| Storage Folder | `/mnt/zoom-recordings` | Absolute path of the mounted NAS share |
+| Video / Audio / Transcripts / Chat / Other | on / on / on / on / off | Which recording file types are copied |
+| Keep Storage Copies For (months) | 0 (forever) | Older NAS copies are deleted nightly (records and Zoom's copy stay) |
+
+Never put Zoom secrets or NAS passwords in files under version control. Zoom secrets belong in the Zoom Account form; a NAS password (SMB only) in a root-only file on the server.
+
+## Usage
+
+### Quick start: your first meeting
+
+1. **ZoomOps → New Meeting**. Pick an account and host, or set the time first and click **Find Free Account** to see which accounts have a free licensed host.
+2. Save. **Sync Status** shows **Pending** and turns **Synced** within seconds, when a worker has created it in Zoom.
+3. The form now shows the Zoom meeting ID, join link and **Copy Invitation**. Open the **Control Room** to see it on today's timeline.
+
+### Day-to-day
+
+- **Edit:** change the form and save. Changes made in Zoom flow back by webhook or the 15-minute sync; every upcoming meeting is also fully re-read from Zoom once a day.
+- **Conflicts:** if the same field changed in both Desk and Zoom, the meeting shows **Conflict**. Click **Resolve Conflict**, compare, and choose **Keep Desk Version** or **Keep Zoom Version**.
+- **Failed:** Zoom rejected a Desk change (see **Last Sync Error**). The sync leaves it alone so your change is not overwritten; fix the field and save again.
+- **Cancel:** **Actions → Cancel in Zoom**. The record stays for audit and analytics.
+- **Check in Zoom:** fetches the meeting from Zoom now and applies changes (time, topic, conversion, deletion) without waiting for the sync.
+- **Connections:** the bottom of each meeting lists its runs, recordings, attendees, registrants, conflicts and audit entries, with counts. Each run lists its attendees and recordings.
+- **Attendance:** open a **Zoom Meeting Instance** (a run) for the attendance chart and attendee table, or use the **Meeting Attendance Detail** report.
+- **Lists:** the Zoom Meeting list has **Show → Meetings / Webinars / Both** and a **Type** column; the calendar has a **Type** filter and a colour per account.
+
+### Webinars
+
+Set **Type** to **Webinar** (or use **New Webinar**): the form shows Registration, Panelists and webinar settings. Type is locked once the session exists in Zoom. Hosts need the Zoom Webinars add-on: tick **Has Webinar Licence** on the **Zoom Host** (it is ticked automatically once a host has any webinar). For webinars, Host and **Find Free Account** offer licensed webinar hosts only.
+
+- **Panelists:** add rows (name, email), or **Panelists → Import Panelists…** to paste a list or upload CSV / Excel (*Name*, *Email*; add to or replace the list; invalid rows listed, duplicates skipped). **Download Template** gives a sample. Saving sends them to Zoom in batches of 30.
+- **Invitations:** after sync, each panelist row shows its full personal join link and a **Full Invitation**. **Copy Panelist Invitations** copies all of them, ready for email or WhatsApp.
+- **Registrants:** **Registrants → View Registrants**; tick people and use **Actions → Approve in Zoom / Deny in Zoom**. **Add Registrant** registers someone manually.
+- **After the webinar:** registrants show **Attended** and minutes; the **Webinar Attendance** report shows approved vs attended and the no-show rate.
+- **Converted in Zoom:** if a meeting is converted to a webinar (or back) and keeps its ID, the same record switches Type and follows Zoom; past runs stay linked and the change is audited.
+
+### Zoom Control Room
+
+**ZoomOps → Control Room** (`/app/zoom-control-room`) is the page for watching all accounts. It reads live Frappe data, refreshes every 30 seconds, and shows each user only what their role allows. `/app/zoom-live-board` redirects here.
+
+- **Filters:** Zoom Account, Type, Host, period (default: last 7 days).
+- **Today and right now:** planned, running, completed, not held / overdue, people, hours delivered, accounts busy, still to come.
+- **Today by account:** a timeline per account with a "now" line, live timers and Join links for running sessions, countdowns to the next one, and sync or connection warnings.
+- **Running now** and **Starting in the next 2 hours**.
+- **Today's run sheet:** planned vs actual. Red when more than 10 minutes late or attendance is under 50%; amber when overrunning by more than 10 minutes.
+- **Needs attention:** not held, should be running, late start, overran, no attendees, low attendance, sync problem.
+- **Selected period:** outcomes per day, hours planned vs delivered, time stayed, internal vs external, joining behaviour, plan vs actual, account and host scorecards, participant log (latest 500 on screen; CSV download from the menu).
+
+Without webhooks, "running now" and attendance are up to 15 minutes behind Zoom, and attendee lists arrive after a run ends.
+
+### Importing history
+
+- **Past meetings:** **Zoom Account → Actions → Import Past Meetings…** (30, 90 or 180 days; Zoom keeps report data about 6 months). Each past run becomes a Zoom Meeting Instance; attendee lists follow within minutes. Meetings that no longer exist in Zoom are created as read-only **Completed** (*Past*) records. Uses Zoom's usage report (paid plan); otherwise falls back to what Zoom still lists as previous meetings.
+- **Recordings:** **Zoom Account → Actions → Import Recordings…** (30, 90, 180 or 365 days).
+- The result of both appears in the account's **Last Sync Result**.
+
+### Deleted or cancelled in Zoom
+
+A meeting or webinar deleted in Zoom is marked **Deleted Remotely**: kept for audit and analytics, and read-only. It is detected by webhook, by the 15-minute sync, or immediately with **Check in Zoom**, and recorded in **Zoom Audit Trail**.
+
+### Recordings
+
+Cloud recordings appear as **Zoom Recording** records linked to their meeting and run, visible in each one's **Connections** and in the Zoom Recording list.
+
+- Every 15-minute sync pulls the last 2 days of recordings for every host; files still *processing* in Zoom are updated when ready. With webhooks, `recording.completed` adds them at once.
+- Each record has topic, host, type, start and end, file type and size, status and the **Play URL**. The **Share URL** and **Passcode** are visible to ZoomOps Admins and System Managers only.
+- Recordings in Zoom's trash are skipped. If the recordings scope is missing, the sync still runs and **Last Sync Result** names the scope.
+
+### Storing recordings on a NAS (Synology)
+
+ZoomOps can copy finished recordings (video, audio, transcripts and captions, chat) to a NAS share and play them from there. Zoom keeps its copy; ZoomOps never deletes anything in Zoom.
+
+**On the Synology (DSM)**
+
+1. **Control Panel → Shared Folder → Create** `zoom-recordings`.
+2. **Control Panel → File Services → NFS:** enable NFS (NFSv3 is enough; NFSv4.1 if you prefer).
+3. **Shared Folder → zoom-recordings → Edit → NFS Permissions → Create:** Hostname or IP = the Frappe server's IP; Privilege **Read/Write**; Squash **Map all users to admin**; Security **sys**; tick **Allow connections from non-privileged ports**. Note the **Mount path** (e.g. `/volume1/zoom-recordings`).
+
+**On the Frappe server** (needs sudo; replace `NAS_IP` with the NAS address):
+
+```bash
+sudo apt install -y nfs-common
+sudo mkdir -p /mnt/zoom-recordings
+showmount -e NAS_IP                                    # should list the share and this server
+sudo mount -t nfs -o vers=3 NAS_IP:/volume1/zoom-recordings /mnt/zoom-recordings
+df -h /mnt/zoom-recordings                             # shows the NAS size, not the server disk
+sudo -u frappe touch /mnt/zoom-recordings/test && sudo -u frappe rm /mnt/zoom-recordings/test && echo writable
+echo 'NAS_IP:/volume1/zoom-recordings /mnt/zoom-recordings nfs vers=3,_netdev,nofail 0 0' | sudo tee -a /etc/fstab
+sudo systemctl daemon-reload
+```
+
+Run the write test as the user that runs Frappe (`ps -o user= -p $(pgrep -o -f "gunicorn.*frappe.app")`). On **WSL**, add `[boot]` / `command = mount -a` to `/etc/wsl.conf` and run `wsl --shutdown` from PowerShell. If NFS will not connect, mount over SMB with `cifs-utils` and a root-only credentials file (type the password into it on the server yourself).
+
+**In ZoomOps**
+
+1. Add the two extra recording scopes (see the scope table) to each Zoom app.
+2. **ZoomOps Settings → Recording Storage (NAS):** tick **Copy Recordings to Storage Folder**, set the folder, choose file types, **Save**.
+3. **Recording Storage → Check Storage Folder:** confirms the server can write there, shows free space and writes a marker file `.zoomops-storage` (do not delete it).
+4. **Recording Storage → Copy Existing Recordings** queues recordings already in ZoomOps.
+
+Turn storage on in **one** Frappe site only.
+
+**How it works**
+
+- Every 5 minutes one batch job downloads pending files for about 3 minutes, newest first, so syncs and attendance are not held up. Files still *processing* in Zoom wait.
+- Files are saved as `Account/YYYY/MM/YYYY-MM-DD HHMM Topic/<type>_<id>.<ext>` under a temporary name, checked against Zoom's size, then renamed. Failures are retried up to 5 times, then shown as **Failed** with **Retry Copy to Storage**.
+- If the share is not mounted, the marker is missing and nothing is written, so the server's own disk never fills. The reason shows in **Storage Folder Check**.
+- Files Zoom offers no download for (such as AI summaries) are marked **Not Selected**.
+- A recording's **Storage Copy** shows Pending, Downloading, Saved, Failed, Not Selected or Removed. Saved video and audio play on the form; **Play from Storage** and **Download from Storage** stream from the NAS with the record's permissions. **Open in Zoom** uses Zoom's link.
+- Every play and download is written to **Zoom Audit Trail** (one entry per person, recording and action per 30 minutes).
+- **Keep Storage Copies For (months)** deletes older NAS copies nightly and audits each deletion. Files deleted over NFS skip the Synology recycle bin; use snapshots as the safety net.
+
+### Scheduled jobs
+
+| When | Job |
+| --- | --- |
+| Every 5 min | Retry pending pushes; finalize attendance for ended runs; retry stuck webhooks; NAS download batch |
+| Every 15 min | Per enabled account: hosts, upcoming meetings and webinars (fully re-read daily), deletions, running status, today's finished runs, last 2 days of recordings, registrants |
+| 01:15 daily | Backfill missed runs (Nightly Backfill Window) |
+| 02:30 daily | Daily usage rollups |
+| 03:00 daily | NAS retention; log retention; audit chain verification |
+
+### Troubleshooting
+
+| Symptom | Likely cause and fix |
+| --- | --- |
+| Meeting stays **Pending** | Workers not running (`bench start` or supervisor). See the meeting's **Last Sync Error**, then **Zoom API Log** |
+| Meeting shows **Failed** | Zoom rejected the change; fix the field named in **Last Sync Error** and save again |
+| "does not contain scopes: [...]" | Add exactly that scope to the account's Zoom app, then **Test Connection** |
+| Test Connection: credentials rejected | Re-copy Account ID, Client ID and Secret; make sure the Zoom app is **activated** |
+| Zoom: "URL validation failed" | Webhook Secret Token must match Zoom's, the account must be saved, the URL must be public HTTPS |
+| `invalid signature` in Zoom's webhook logs | The secret token was regenerated in Zoom; paste the new one into the Zoom Account |
+| No attendance after a meeting | Basic (free) Zoom accounts have no participant report; with webhooks, live data is used |
+| Nothing runs on schedule | `bench --site mysite.local enable-scheduler`; check **Scheduled Job Log** |
+| `ModuleNotFoundError: No module named 'zoomops'` or old code after an update | Restart: the web server keeps old code in memory (see [Restart and verify](#2-restart-and-verify)) |
+| `No module named 'zoneinfo'` / time zone errors | `./env/bin/pip install tzdata` in the bench folder, then restart |
+| Control Room empty or out of date | Check the account's **Last Sync Result** and that the scheduler runs; press **Refresh** |
+| Recording **Storage Copy** stays Pending | NAS not mounted or not prepared (see **Storage Folder Check**), or workers not running |
+| Recording copy **Failed**: "Zoom refused the download" | Add the scope Zoom names in **Last Download Error**, then **Retry Copy to Storage** |
+| `mount.nfs: access denied` / `Protocol not supported` | NFS rule missing this server's IP / use `vers=3` or enable NFSv4.1 in DSM |
+| Need every Zoom call in the API log | Tick **Log Successful Read Calls** while troubleshooting |
+| Anything else | Desk → **Error Log**; **Zoom Webhook Event** list (Failed events have **Retry**) |
+
+## Contributing
+
+ZoomOps is maintained in a private repository. Changes from colleagues are welcome as issues and pull requests.
+
+### Reporting a bug
+
+1. Search the [issues](https://github.com/sharif-basha/zoomops/issues), including closed ones.
+2. Open a new issue with:
+   - what you did (steps, the meeting or account involved, by name, not credentials),
+   - what you expected and what happened (full error text from **Error Log**, **Last Sync Error** or **Zoom API Log**),
+   - the ZoomOps version (`git describe --tags`), Frappe version (`bench version`) and site.
+3. Remove secrets, tokens, passcodes and participants' personal data from logs and screenshots.
+
+Security problems: see [Security](#security), not a public issue.
+
+### Suggesting a feature
+
+Describe the problem you want solved and who it affects before proposing a solution. Larger changes are agreed in the issue before work starts.
+
+### Submitting changes
+
+1. Branch from `main`: `fix/<short-description>` or `feature/<short-description>`.
+2. Develop on a development bench with developer mode on (`bench set-config -g developer_mode 1`), so DocType changes made in Desk are written to the app's JSON files.
+3. Keep each pull request to one change. Update `CHANGELOG.md` under a new version heading and, where behaviour changes, this README.
+4. Check before pushing:
+   ```bash
+   python -m compileall -q zoomops                       # Python syntax
+   node --check zoomops/zoomops/doctype/<doctype>/<doctype>.js
+   bench --site <dev-site> migrate                       # DocType and patch changes apply cleanly
+   ```
+   There is no automated test suite yet; describe in the pull request how you tested (which Zoom account, which steps).
+5. Write commit messages that say what changed and why, in plain words (first line under 72 characters).
+6. Open a pull request against `main`, linking the issue (`Closes #<number>`). The maintainer reviews, then merges and tags a release.
+
+### Code conventions
+
+- All calls to Zoom go through `zoom_client.ZoomClient`, which handles tokens, retries and logging.
+- Background writes that people do not make themselves use `update_modified=False`, so editors are not interrupted.
+- New data migrations go in `zoomops/patches/` and are listed in `patches.txt`.
+- Never log or store secrets in plain text; use Password fields and `redact()`.
+
+### Project structure
 
 ```text
 zoomops/
-├── pyproject.toml
+├── CHANGELOG.md, README.md, license.txt, pyproject.toml
+├── superset/                 # Superset import bundles and generators (see superset/README.md)
 └── zoomops/
-    ├── hooks.py            # scheduler, permission hooks, install hooks
-    ├── auth.py             # S2S OAuth tokens + Redis lock
-    ├── zoom_client.py      # the only code that calls Zoom; logs every call
-    ├── meetings.py         # push to Zoom, apply from Zoom, three-way merge (meetings + webinars)
-    ├── webinars.py         # panelists and registrants
-    ├── recordings.py       # cloud recordings: 15-minute pull and Import Recordings
-    ├── archive.py          # copy recordings to the NAS storage folder; play/download from it
-    ├── controllers.py      # validation for Zoom Meeting (meetings and webinars)
-    ├── live_board.py       # today's per-account timeline (shown in the Control Room)
-    ├── control_room.py     # data for the Zoom Control Room page
-    ├── patches/            # merge_webinars_into_meetings, fill_panelist_invitations, fill_recording_details
-    ├── sync.py             # 15-minute reconcile, backfill
-    ├── webhooks.py         # verified webhook inbox + event handlers
-    ├── analytics.py        # attendance metrics, finalize, daily rollup
-    ├── permissions.py      # record-level rules for ZoomOps User
-    ├── audit.py            # hash-chained audit trail
-    ├── api.py              # whitelisted methods used by Desk buttons
-    ├── tasks.py            # scheduler entry points
+    ├── hooks.py              # scheduler, permission hooks, install hooks
+    ├── auth.py               # Server-to-Server OAuth tokens with a Redis lock
+    ├── zoom_client.py        # the only code that calls Zoom; logs calls
+    ├── meetings.py           # push to Zoom, apply from Zoom, three-way merge
+    ├── sync.py               # 15-minute reconcile, backfill, history import
+    ├── webhooks.py           # verified webhook inbox and handlers
+    ├── webinars.py           # panelists and registrants
+    ├── recordings.py         # cloud recordings: 15-minute pull, Import Recordings
+    ├── archive.py            # NAS copies: download batch, play/download, retention
+    ├── analytics.py          # attendance metrics, finalize, daily rollup
+    ├── control_room.py       # Control Room data; live_board.py: today's timeline
+    ├── controllers.py        # validation for Zoom Meeting
+    ├── permissions.py        # record-level rules for ZoomOps User
+    ├── audit.py              # hash-chained audit trail
+    ├── api.py                # whitelisted methods used by Desk buttons
+    ├── tasks.py              # scheduler entry points
     ├── install.py, setup_desk.py
-    └── zoomops/            # module: 16 DocTypes (incl. child tables), 5 reports, Zoom Control Room page
-superset/                   # Superset import bundles + generators (see superset/README.md)
+    ├── patches/              # data migrations
+    └── zoomops/              # module: 16 DocTypes, 5 reports, Zoom Control Room page
 ```
+
+## Versioning and changelog
+
+ZoomOps follows [Semantic Versioning](https://semver.org): **1.0.x** fixes only; **1.x.0** new features (usually needs `migrate`); **2.0.0** something you must act on, explained in the changelog. Every version is a Git tag (`v1.0.0`, …) and is described in [CHANGELOG.md](CHANGELOG.md).
+
+**See what a server runs:** `cd ~/frappe-bench/apps/zoomops && git describe --tags --always`. `v1.0.0` is exactly that release; `v1.0.0-3-gabc1234` is 3 commits after it.
+
+**Install a version (recommended):**
+
+```bash
+cd ~/frappe-bench/apps/zoomops
+git fetch --tags origin
+git checkout v1.0.0                      # the version you want from CHANGELOG.md
+cd ~/frappe-bench
+bench --site mysite.local migrate
+bench --site mysite.local clear-cache
+sudo supervisorctl restart all           # or the no-sudo restart above
+```
+
+Then hard-refresh the browser (Ctrl+Shift+R). Git reports "detached HEAD" after checking out a tag; that is normal.
+
+**Roll back:** the same commands with the previous tag. Database changes are not undone (new fields stay unused; data written meanwhile is kept). Back up before a major version: `bench --site mysite.local backup --with-files`.
+
+**Follow the latest code:** `git checkout main && git pull`, then `migrate`, `clear-cache` and restart. `main` may contain unreleased changes.
+
+**Installed from the zip:** unzip the new zip over `apps/zoomops` as in [Installation](#1-get-the-app), then `migrate`, `clear-cache` and restart.
+
+**Making a release (maintainers):** add the version to `CHANGELOG.md`, set `__version__` in `zoomops/__init__.py`, commit, then `git tag -a v1.1.0 -m "ZoomOps 1.1.0" && git push origin main v1.1.0`.
+
+## License
+
+ZoomOps is licensed under the **MIT License** (SPDX: `MIT`); see [license.txt](license.txt). In short, anyone who receives a copy may use, modify and redistribute it, including in commercial products, as long as the copyright and licence notice are kept. It comes without warranty.
+
+The copyright holder line in `license.txt` is still blank (`Copyright (c) 2026`); add your organisation's name there. If ZoomOps should stay internal, a proprietary licence may suit better; ask whoever handles legal matters. The repository being private does not change the licence terms for anyone who receives a copy.
+
+Third-party software (Frappe, Zoom's API, Superset, ClickHouse) is used under its own terms; ZoomOps bundles none of it.
+
+## Support
+
+| Need | Where to go |
+| --- | --- |
+| How do I…? | This README, then the maintainer |
+| Bug reports and feature requests | [GitHub issues](https://github.com/sharif-basha/zoomops/issues) (see [Contributing](#contributing)) |
+| What changed in a version | [CHANGELOG.md](CHANGELOG.md) |
+| Sync or Zoom errors | The account's **Last Sync Result**, the meeting's **Last Sync Error**, **Zoom API Log**, Desk **Error Log** |
+| Zoom account, licences, scopes | Your Zoom account owner, or [Zoom support](https://support.zoom.com) |
+| Security issues | See [Security](#security) |
+
+**Supported versions:** the latest release receives fixes. Support is provided by the maintainer on a best-effort basis.
+
+## Security
+
+Report vulnerabilities privately to the maintainer (GitHub `sharif-basha`), not in issues or pull requests. Include what you found, how to reproduce it, the version and the possible impact.
+
+How ZoomOps protects data:
+
+- Zoom secrets and webhook tokens are stored encrypted; tokens are cached in Redis and never logged. Request bodies in the API log are redacted.
+- Webhooks are verified with Zoom's HMAC signature and rejected when older than 5 minutes.
+- Roles and record-level rules limit who sees which meetings and recordings; recording share links and passcodes are visible to Admins only.
+- **Zoom Audit Trail** is insert-only and hash-chained; the chain is verified nightly (result in ZoomOps Settings).
+- NAS copies are played and downloaded only through Frappe, with permission checks and an audit entry per access.
+
+Securing the NAS share (recommended, since the server has full access to it):
+
+1. **NFS Permissions:** only the Frappe server's IP; remove subnet rules or make them read-only.
+2. **Firewall** (DSM → Security → Firewall): allow NFS (ports 111, 2049, 892) only from the Frappe server.
+3. **Quota** on `zoom-recordings` (Shared Folder → Edit → Advanced).
+4. **Snapshots:** install Snapshot Replication and schedule **immutable** snapshots of `zoom-recordings` (DSM 7.2+), so a compromised server cannot delete them.
+5. NFSv3 is unencrypted; keep the server and NAS on a trusted network, or use NFS with Kerberos (krb5p) or SMB3 encryption.
+6. Agree a retention period for recordings (personal data) with whoever owns data protection, and set **Keep Storage Copies For (months)**.
+
+## Acknowledgements
+
+- [Frappe Framework](https://frappe.io/framework): the platform ZoomOps is built on.
+- [Zoom API](https://developers.zoom.us): meetings, webinars, reports and recordings.
+- [Apache Superset](https://superset.apache.org) and [ClickHouse](https://clickhouse.com): optional dashboards, via the `clickhouse_sync` app.
+
+## Maintainers
+
+- **sharif-basha** ([GitHub](https://github.com/sharif-basha)): owner and maintainer.
