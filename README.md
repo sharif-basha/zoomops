@@ -324,30 +324,62 @@ The regular sync imports **upcoming** meetings. To bring in meetings that alread
 | Need every Zoom call in Zoom API Log | Successful reads are not logged by default (changes and errors always are). Tick **Log Successful Read Calls** in ZoomOps Settings while troubleshooting |
 | Any other error | Desk → **Error Log**, and the **Zoom Webhook Event** list (Failed events have a **Retry** button) |
 
-## Updating
+## Versions and updating
 
-If the app was installed from GitHub (`github.com/sharif-basha/zoomops`):
+ZoomOps is versioned with Git tags (`v1.0.0`, `v1.1.0`, …). What changed in each version is in **CHANGELOG.md**; GitHub lists the tags under **Releases → Tags**. The installed version shows in Frappe under **Help → About** (Installed Apps).
+
+- **1.0.x**: fixes only. **1.x.0**: new features, usually needs `migrate`. **2.0.0**: something you must act on; the changelog says what.
+
+### See what a server runs
 
 ```bash
-cd ~/frappe-bench/apps/zoomops && git pull
+cd ~/frappe-bench/apps/zoomops && git describe --tags --always
+```
+
+`v1.0.0` means exactly that release; `v1.0.0-3-gabc1234` means 3 commits after it (not a release).
+
+### Install a version (recommended)
+
+```bash
+cd ~/frappe-bench/apps/zoomops
+git fetch --tags origin
+git checkout v1.0.0                      # the version from CHANGELOG.md you want
 cd ~/frappe-bench
-bench --site mysite.local migrate        # new DocTypes, pages and patches; refreshes the workspace
+bench --site mysite.local migrate        # new fields, pages and patches; refreshes the workspace
 bench --site mysite.local clear-cache
 sudo supervisorctl restart all           # production; in development stop and re-run bench start
 ```
 
-Then hard-refresh the browser (Ctrl+Shift+R).
+Then hard-refresh the browser (Ctrl+Shift+R). Git says the server is in "detached HEAD" state: that is normal when you check out a tag. For the next version, repeat with the new tag.
 
-If it was installed from the zip:
+### Roll back
+
+Run the same commands with the previous tag (e.g. `git checkout v0.7.0`), then `migrate` and restart. Rolling back does not undo database changes: fields a newer version added stay (unused), and data written meanwhile is kept. Take a backup before installing a major version: `bench --site mysite.local backup --with-files`.
+
+### Follow the latest code instead
+
+```bash
+cd ~/frappe-bench/apps/zoomops && git checkout main && git pull
+```
+
+then `migrate`, `clear-cache` and restart as above. `main` can contain changes not yet released.
+
+### Installed from the zip
 
 ```bash
 cp /mnt/c/Users/<YourWindowsUser>/Downloads/zoomops.zip ~/
 unzip -o ~/zoomops.zip -d ~/frappe-bench/apps/
 cd ~/frappe-bench
-bench --site mysite.local migrate        # creates new DocTypes and refreshes the workspace
+bench --site mysite.local migrate
 bench --site mysite.local clear-cache
 bench restart                            # or stop and re-run bench start
 ```
+
+### Making a new version (for developers)
+
+1. Add the changes under a new heading in `CHANGELOG.md` (newest at the top).
+2. Set `__version__` in `zoomops/__init__.py` to the same number.
+3. Commit, then tag and push: `git tag -a v1.1.0 -m "ZoomOps 1.1.0" && git push origin main v1.1.0`.
 
 ## Uninstall
 
