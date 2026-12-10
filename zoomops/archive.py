@@ -304,6 +304,45 @@ def stream(name, download=0):
                      max_age=0)
 
 
+LOCATION_ROLES = ("System Manager", "ZoomOps Admin", "ZoomOps Manager")
+
+
+@frappe.whitelist()
+def locations(name):
+    """Where a stored recording is: Frappe play/download links for everyone who can read the record;
+    the NAS paths and File Station link only for ZoomOps Admins and Managers."""
+    from urllib.parse import quote
+
+    from frappe.utils import get_url
+
+    doc = frappe.get_doc("Zoom Recording", name)
+    doc.check_permission("read")
+    if doc.archive_status != "Saved" or not doc.archive_path:
+        return {"saved": False}
+    base = get_url(f"/api/method/zoomops.archive.stream?name={quote(doc.name)}")
+    out = {"saved": True, "play": base, "download": base + "&download=1"}
+    if not set(LOCATION_ROLES) & set(frappe.get_roles()):
+        return out
+    s = settings()
+    rel = doc.archive_path.replace("\\", "/").strip("/")
+    folder_rel = os.path.dirname(rel)
+    out["stored_as"] = rel
+    if s.nas_windows_share:
+        share = s.nas_windows_share.strip().rstrip("\\/")
+        out["windows"] = share + "\\" + rel.replace("/", "\\")
+        out["windows_folder"] = share + "\\" + folder_rel.replace("/", "\\")
+    if s.nas_folder_path:
+        out["nas"] = s.nas_folder_path.strip().rstrip("/") + "/" + rel
+    template = (s.nas_file_station_url or "").strip()
+    if template:
+        share_name = os.path.basename((s.nas_folder_path or "").strip().rstrip("/")) or \
+            re.split(r"[\\/]", (s.nas_windows_share or "").strip().rstrip("\\/"))[-1]
+        fs_path = f"/{share_name}/{folder_rel}" if share_name else f"/{folder_rel}"
+        out["file_station"] = template.replace("{folder}", quote(quote(fs_path, safe=""), safe="")) \
+            if "{folder}" in template else template
+    return out
+
+
 def _log_access(doc, download):
     """One audit entry per person, recording and action within 30 minutes.
 

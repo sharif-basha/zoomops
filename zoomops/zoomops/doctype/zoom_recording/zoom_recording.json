@@ -2,7 +2,7 @@
  "actions": [],
  "allow_rename": 0,
  "autoname": "hash",
- "creation": "2026-12-08 22:00:00.000000",
+ "creation": "2026-12-10 14:00:00.000000",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
@@ -29,6 +29,7 @@
   "file_size_bytes",
   "archive_section",
   "archive_status",
+  "nas_locations",
   "archive_path",
   "archived_at",
   "cb_archive",
@@ -136,19 +137,23 @@
    "label": "Status"
   },
   {
+   "depends_on": "eval:doc.archive_status!='Saved'",
    "fieldname": "links_section",
    "fieldtype": "Section Break",
    "idx": 15,
-   "label": "Links"
+   "label": "Zoom Cloud Links"
   },
   {
+   "depends_on": "eval:doc.archive_status!='Saved'",
+   "description": "Shown until the recording is saved on the NAS; then the NAS location is used instead.",
    "fieldname": "play_url",
    "fieldtype": "Small Text",
    "idx": 16,
-   "label": "Play URL"
+   "label": "Zoom Play URL"
   },
   {
-   "description": "With the passcode, lets anyone watch the recording on Zoom. Visible to ZoomOps Admins only.",
+   "depends_on": "eval:doc.archive_status!='Saved'",
+   "description": "With the passcode, lets anyone watch the recording on Zoom. Visible to ZoomOps Admins only, until the NAS copy is saved.",
    "fieldname": "share_url",
    "fieldtype": "Small Text",
    "idx": 17,
@@ -156,6 +161,7 @@
    "permlevel": 1
   },
   {
+   "depends_on": "eval:doc.archive_status!='Saved'",
    "fieldname": "passcode",
    "fieldtype": "Data",
    "idx": 18,
@@ -203,29 +209,37 @@
    "read_only": 1
   },
   {
-   "description": "Path inside the storage folder",
+   "fieldname": "nas_locations",
+   "fieldtype": "HTML",
+   "idx": 24,
+   "label": "NAS Location"
+  },
+  {
+   "description": "Path inside the storage folder (visible to ZoomOps Admins and Managers)",
    "fieldname": "archive_path",
    "fieldtype": "Small Text",
-   "idx": 24,
+   "idx": 25,
+   "in_list_view": 1,
    "label": "Stored As",
+   "permlevel": 2,
    "read_only": 1
   },
   {
    "fieldname": "archived_at",
    "fieldtype": "Datetime",
-   "idx": 25,
+   "idx": 26,
    "label": "Saved At",
    "read_only": 1
   },
   {
    "fieldname": "cb_archive",
    "fieldtype": "Column Break",
-   "idx": 26
+   "idx": 27
   },
   {
    "fieldname": "archive_size_mb",
    "fieldtype": "Float",
-   "idx": 27,
+   "idx": 28,
    "label": "Stored Size (MB)",
    "precision": "1",
    "read_only": 1
@@ -233,14 +247,14 @@
   {
    "fieldname": "archive_attempts",
    "fieldtype": "Int",
-   "idx": 28,
+   "idx": 29,
    "label": "Download Attempts",
    "read_only": 1
   },
   {
    "fieldname": "archive_error",
    "fieldtype": "Small Text",
-   "idx": 29,
+   "idx": 30,
    "label": "Last Download Error",
    "read_only": 1
   }
@@ -248,7 +262,7 @@
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-08 22:00:00.000000",
+ "modified": "2026-12-10 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "ZoomOps",
  "name": "Zoom Recording",
@@ -302,6 +316,21 @@
    "read": 1,
    "role": "ZoomOps Admin",
    "write": 1
+  },
+  {
+   "permlevel": 2,
+   "read": 1,
+   "role": "System Manager"
+  },
+  {
+   "permlevel": 2,
+   "read": 1,
+   "role": "ZoomOps Admin"
+  },
+  {
+   "permlevel": 2,
+   "read": 1,
+   "role": "ZoomOps Manager"
   }
  ],
  "sort_field": "recording_start",

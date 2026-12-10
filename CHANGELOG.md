@@ -8,7 +8,17 @@ All notable changes to ZoomOps. Versions follow [semantic versioning](https://se
 
 Each version is a Git tag (`v1.0.0`, …) in `github.com/sharif-basha/zoomops`. How to install or roll back a version: see **Versions and updating** in the README.
 
-## [Unreleased]
+## [1.1.0] - 2026-12-10 - NAS locations on recordings
+
+### Added
+- **NAS Location** on every saved Zoom Recording: Play / Download links through Frappe (everyone who can read the recording), and for ZoomOps Admins, Managers and System Managers the Windows network path, Windows folder, NAS folder path and a File Station link, each with a Copy button.
+- **ZoomOps Settings → NAS Locations Shown on Recordings**: Windows Share Path, NAS Folder Path, File Station Link.
+- **Stored As** column in the Zoom Recording list (Admins and Managers).
+
+### Changed
+- Zoom's links (Play URL, Share URL, Passcode, **Open in Zoom**) are shown only until the recording is saved on the NAS, then hidden.
+- **Stored As** is visible to Admins and Managers only.
+- Buttons renamed to **Play from NAS**, **Download from NAS**, **Retry Copy to NAS**.
 
 ### Documentation
 - README restructured: purpose and scope, requirements, installation, configuration (every ZoomOps setting), usage, contributing, versioning, licence, support, security. Corrected the description of NAS downloads (one batch job).

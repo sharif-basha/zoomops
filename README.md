@@ -1,6 +1,6 @@
 # ZoomOps for Frappe
 
-**Version 1.0.0** · Frappe v15 · MIT licence · [Changelog](CHANGELOG.md)
+**Version 1.1.0** · Frappe v15 · MIT licence · [Changelog](CHANGELOG.md)
 
 > ZoomOps manages meetings and webinars across several Zoom accounts from one place in Frappe Desk. It schedules them, syncs changes both ways, tracks attendance, keeps recordings (optionally on your own NAS), and records every change in a tamper-evident audit trail.
 
@@ -210,6 +210,7 @@ Credentials are stored per **Zoom Account** (encrypted). Everything else is in *
 | Storage Folder | `/mnt/zoom-recordings` | Absolute path of the mounted NAS share |
 | Video / Audio / Transcripts / Chat / Other | on / on / on / on / off | Which recording file types are copied |
 | Keep Storage Copies For (months) | 0 (forever) | Older NAS copies are deleted nightly (records and Zoom's copy stay) |
+| Windows Share Path / NAS Folder Path / File Station Link | (blank) | How a saved recording's NAS location is shown to Admins and Managers; blank hides that location |
 
 Never put Zoom secrets or NAS passwords in files under version control. Zoom secrets belong in the Zoom Account form; a NAS password (SMB only) in a root-only file on the server.
 
@@ -271,7 +272,7 @@ A meeting or webinar deleted in Zoom is marked **Deleted Remotely**: kept for au
 Cloud recordings appear as **Zoom Recording** records linked to their meeting and run, visible in each one's **Connections** and in the Zoom Recording list.
 
 - Every 15-minute sync pulls the last 2 days of recordings for every host; files still *processing* in Zoom are updated when ready. With webhooks, `recording.completed` adds them at once.
-- Each record has topic, host, type, start and end, file type and size, status and the **Play URL**. The **Share URL** and **Passcode** are visible to ZoomOps Admins and System Managers only.
+- Each record has topic, host, type, start and end, file type and size and status. Until the recording is saved on the NAS, the form also shows **Zoom Cloud Links**: the **Zoom Play URL** (and, for ZoomOps Admins and System Managers, the **Share URL** and **Passcode**) and an **Open in Zoom** button. Once the NAS copy is saved, the Zoom links are hidden and the **NAS Location** is shown instead.
 - Recordings in Zoom's trash are skipped. If the recordings scope is missing, the sync still runs and **Last Sync Result** names the scope.
 
 ### Storing recordings on a NAS (Synology)
@@ -311,10 +312,14 @@ Turn storage on in **one** Frappe site only.
 **How it works**
 
 - Every 5 minutes one batch job downloads pending files for about 3 minutes, newest first, so syncs and attendance are not held up. Files still *processing* in Zoom wait.
-- Files are saved as `Account/YYYY/MM/YYYY-MM-DD HHMM Topic/<type>_<id>.<ext>` under a temporary name, checked against Zoom's size, then renamed. Failures are retried up to 5 times, then shown as **Failed** with **Retry Copy to Storage**.
+- Files are saved as `Account/YYYY/MM/YYYY-MM-DD HHMM Topic/<type>_<id>.<ext>` under a temporary name, checked against Zoom's size, then renamed. Failures are retried up to 5 times, then shown as **Failed** with **Retry Copy to NAS**.
 - If the share is not mounted, the marker is missing and nothing is written, so the server's own disk never fills. The reason shows in **Storage Folder Check**.
 - Files Zoom offers no download for (such as AI summaries) are marked **Not Selected**.
-- A recording's **Storage Copy** shows Pending, Downloading, Saved, Failed, Not Selected or Removed. Saved video and audio play on the form; **Play from Storage** and **Download from Storage** stream from the NAS with the record's permissions. **Open in Zoom** uses Zoom's link.
+- A recording's **Storage Copy** shows Pending, Downloading, Saved, Failed, Not Selected or Removed. Saved video and audio play on the form; **Play from NAS** and **Download from NAS** stream from the NAS with the record's permissions.
+- **NAS Location** on a saved recording, each with a **Copy** button:
+  - **Play / Download (browser):** links through Frappe, for everyone who can read the recording; permission-checked and audited.
+  - **Windows network path** and **Windows folder** (e.g. `\\192.168.32.18\zoom-recordings\Info\2026\12\…`), **NAS folder path** (e.g. `/volume1/zoom-recordings/Info/…`) and **Open folder in File Station**: shown to ZoomOps Admins, Managers and System Managers only, together with **Stored As** (also a column in the recordings list). They need the person's own NAS login with access to `zoom-recordings`; access there is not checked or audited by ZoomOps. Browsers cannot open a Windows path, so paste it into File Explorer.
+  - Set them up in **ZoomOps Settings → NAS Locations Shown on Recordings**: **Windows Share Path** (e.g. `\\192.168.32.18\zoom-recordings`), **NAS Folder Path** (e.g. `/volume1/zoom-recordings`) and **File Station Link** (the DSM address with `{folder}` where the folder goes, e.g. `http://192.168.32.18:5007/?launchApp=SYNO.SDS.App.FileStation3.Instance&launchParam=openfile%3D{folder}`). Synology does not document a folder-link format; if yours does not open the folder, enter the plain DSM address. Leave a field blank to hide that location. Windows paths need SMB enabled on the Synology for those users.
 - Every play and download is written to **Zoom Audit Trail** (one entry per person, recording and action per 30 minutes).
 - **Keep Storage Copies For (months)** deletes older NAS copies nightly and audits each deletion. Files deleted over NFS skip the Synology recycle bin; use snapshots as the safety net.
 
@@ -344,7 +349,7 @@ Turn storage on in **one** Frappe site only.
 | `No module named 'zoneinfo'` / time zone errors | `./env/bin/pip install tzdata` in the bench folder, then restart |
 | Control Room empty or out of date | Check the account's **Last Sync Result** and that the scheduler runs; press **Refresh** |
 | Recording **Storage Copy** stays Pending | NAS not mounted or not prepared (see **Storage Folder Check**), or workers not running |
-| Recording copy **Failed**: "Zoom refused the download" | Add the scope Zoom names in **Last Download Error**, then **Retry Copy to Storage** |
+| Recording copy **Failed**: "Zoom refused the download" | Add the scope Zoom names in **Last Download Error**, then **Retry Copy to NAS** |
 | `mount.nfs: access denied` / `Protocol not supported` | NFS rule missing this server's IP / use `vers=3` or enable NFSv4.1 in DSM |
 | Need every Zoom call in the API log | Tick **Log Successful Read Calls** while troubleshooting |
 | Anything else | Desk → **Error Log**; **Zoom Webhook Event** list (Failed events have **Retry**) |
@@ -477,7 +482,7 @@ How ZoomOps protects data:
 - Webhooks are verified with Zoom's HMAC signature and rejected when older than 5 minutes.
 - Roles and record-level rules limit who sees which meetings and recordings; recording share links and passcodes are visible to Admins only.
 - **Zoom Audit Trail** is insert-only and hash-chained; the chain is verified nightly (result in ZoomOps Settings).
-- NAS copies are played and downloaded only through Frappe, with permission checks and an audit entry per access.
+- NAS copies played or downloaded through Frappe are permission-checked and audited per access. The NAS paths shown to Admins and Managers bypass this: whoever has a NAS login to `zoom-recordings` can open files directly, so give NAS access sparingly (read-only where possible).
 
 Securing the NAS share (recommended, since the server has full access to it):
 

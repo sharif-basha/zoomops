@@ -1,7 +1,7 @@
 {
  "actions": [],
  "allow_rename": 0,
- "creation": "2026-12-08 22:00:00.000000",
+ "creation": "2026-12-10 14:00:00.000000",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
@@ -32,6 +32,11 @@
   "archive_chat",
   "archive_other",
   "archive_retention_months",
+  "nas_location_section",
+  "nas_windows_share",
+  "nas_folder_path",
+  "cb_nas_location",
+  "nas_file_station_url",
   "audit_section",
   "last_audit_verification",
   "last_audit_verification_result"
@@ -221,22 +226,55 @@
    "label": "Keep Storage Copies For (months)"
   },
   {
-   "fieldname": "audit_section",
+   "description": "How a stored recording's location is shown to ZoomOps Admins and Managers. Leave a field blank to hide that location.",
+   "fieldname": "nas_location_section",
    "fieldtype": "Section Break",
    "idx": 28,
+   "label": "NAS Locations Shown on Recordings"
+  },
+  {
+   "description": "As typed in Windows File Explorer, e.g. \\\\192.168.32.18\\zoom-recordings",
+   "fieldname": "nas_windows_share",
+   "fieldtype": "Data",
+   "idx": 29,
+   "label": "Windows Share Path"
+  },
+  {
+   "description": "The shared folder's path on the NAS, e.g. /volume1/zoom-recordings",
+   "fieldname": "nas_folder_path",
+   "fieldtype": "Data",
+   "idx": 30,
+   "label": "NAS Folder Path"
+  },
+  {
+   "fieldname": "cb_nas_location",
+   "fieldtype": "Column Break",
+   "idx": 31
+  },
+  {
+   "description": "DSM address with {folder} where the folder goes, e.g. http://192.168.32.18:5007/?launchApp=SYNO.SDS.App.FileStation3.Instance&launchParam=openfile%3D{folder} . Synology does not document this format; if it does not open the folder, use the plain DSM address (File Station then opens at its start).",
+   "fieldname": "nas_file_station_url",
+   "fieldtype": "Small Text",
+   "idx": 32,
+   "label": "File Station Link"
+  },
+  {
+   "fieldname": "audit_section",
+   "fieldtype": "Section Break",
+   "idx": 33,
    "label": "Audit"
   },
   {
    "fieldname": "last_audit_verification",
    "fieldtype": "Datetime",
-   "idx": 29,
+   "idx": 34,
    "label": "Last Audit Chain Verification",
    "read_only": 1
   },
   {
    "fieldname": "last_audit_verification_result",
    "fieldtype": "Small Text",
-   "idx": 30,
+   "idx": 35,
    "label": "Result",
    "read_only": 1
   }
@@ -244,7 +282,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-08 22:00:00.000000",
+ "modified": "2026-12-10 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "ZoomOps",
  "name": "ZoomOps Settings",
