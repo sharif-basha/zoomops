@@ -13,6 +13,6 @@ so re-importing with "Overwrite" updates the existing dashboard instead of dupli
 today's run sheet (plan vs actual), accounts busy/free, sessions needing attention, outcome trends,
 participant time-in-session and joining behaviour, account and host scorecards, participant log.
 
-Needs the ClickHouse views `v_zoom_meeting`, `v_zoom_meeting_instance`, `v_zoom_participant_session`, `v_zoom_host`.
+Needs the ClickHouse views `v_online_meeting`, `v_meeting_instance`, `v_meeting_participant_session`, `v_meeting_host`.
 Bind to an existing Superset connection with `ZOOMOPS_DB_UUID`, `ZOOMOPS_DB_NAME`, `ZOOMOPS_SCHEMA`
 (and `ZOOMOPS_TZ` for the business time zone, default Asia/Kolkata).

@@ -1,8 +1,9 @@
-"""Generate a Superset schedule dashboard that needs only the v_zoom_meeting view (clickhouse_sync).
+"""Generate a Superset schedule dashboard that needs only the v_online_meeting view (clickhouse_sync).
 Run: python3 gen_superset.py OUTPUT_DIR
 """
 import json
 import os
+import re
 import sys
 import uuid
 import zipfile
@@ -22,6 +23,31 @@ def uid(name):
 
 
 # Bind to an existing Superset connection: set ZOOMOPS_DB_UUID / ZOOMOPS_DB_NAME / ZOOMOPS_SCHEMA
+LEGACY_VIEWS = os.environ.get("ZOOMOPS_LEGACY_VIEWS") == "1"  # 1 = views still named v_zoom_* (pre-2.0)
+_VIEW_RENAMES = [  # 2.0 view name -> pre-2.0 view name
+    ("v_meeting_instance", "v_zoom_meeting_instance"),
+    ("v_meeting_participant_session", "v_zoom_participant_session"),
+    ("v_meeting_account_admin", "v_zoom_account_admin"),
+    ("v_webinar_registrant", "v_zoom_webinar_registrant"),
+    ("v_webinar_panelist", "v_zoom_webinar_panelist"),
+    ("v_meeting_webhook_event", "v_zoom_webhook_event"),
+    ("v_meeting_sync_conflict", "v_zoom_sync_conflict"),
+    ("v_meeting_usage_daily", "v_zoom_usage_daily"),
+    ("v_meeting_audit_trail", "v_zoom_audit_trail"),
+    ("v_meeting_recording", "v_zoom_recording"),
+    ("v_meeting_api_log", "v_zoom_api_log"),
+    ("v_meeting_account", "v_zoom_account"),
+    ("v_online_meeting", "v_zoom_meeting"),
+    ("v_meeting_host", "v_zoom_host"),
+]
+
+
+def _views(text):
+    if not LEGACY_VIEWS or not isinstance(text, str):
+        return text
+    for new, old in _VIEW_RENAMES:
+        text = re.sub(rf"\b{new}\b", old, text)
+    return text
 DB_UUID = os.environ.get("ZOOMOPS_DB_UUID") or str(uuid.uuid5(uuid.UUID("5b0e1f8e-6d1c-4a52-9a0c-2c7b4d3f2a10"), "database"))
 DB_NAME = os.environ.get("ZOOMOPS_DB_NAME") or "ZoomOps ClickHouse"
 SCHEMA = os.environ.get("ZOOMOPS_SCHEMA") or None
@@ -120,7 +146,7 @@ SELECT
     m.zoom_status AS zoom_status,
     if(m.start_time >= now(), 'Upcoming', 'Past') AS timing,
     m.join_url AS join_url
-FROM v_zoom_meeting AS m
+FROM v_online_meeting AS m
 WHERE m.sync_status NOT IN ('Deleted', 'Deleted Remotely') AND m.start_time IS NOT NULL
 """,
     [
@@ -147,7 +173,7 @@ WHERE m.sync_status NOT IN ('Deleted', 'Deleted Remotely') AND m.start_time IS N
         metric("accounts_used", "uniqExact(zoom_account)", "Accounts used", ",d"),
     ],
     main_dttm="starts_at",
-    desc="Every meeting and webinar in ZoomOps (Online Meeting), excluding cancelled ones. Needs only v_zoom_meeting.",
+    desc="Every meeting and webinar in ZoomOps (Online Meeting), excluding cancelled ones. Needs only v_online_meeting.",
 )
 
 # ---------------------------------------------------------------- charts
@@ -295,7 +321,7 @@ def markdown(n, text, height=12):
 
 markdown(0, "#### Zoom schedule · all accounts\\nFilters on the left: **Meeting Account**, **Type**, **Time range**. "
             "'Today', 'Next 7 days', the upcoming list and sync status ignore the time range. "
-            "Built on v_zoom_meeting only; attendance analytics need the other ZoomOps tables synced to ClickHouse.", 10)
+            "Built on v_online_meeting only; attendance analytics need the other ZoomOps tables synced to ClickHouse.", 10)
 row(1, [(k1, 2), (k2, 2), (k3, 2), (k4, 2), (k5, 2), (k6, 2)], 22)
 row(2, [(c1, 8), (c2, 4)])
 row(3, [(c3, 6), (c4, 6)])
@@ -364,5 +390,5 @@ os.makedirs(OUT, exist_ok=True)
 zpath = os.path.join(OUT, ZIP_NAME)
 with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
     for path, text in sorted(files.items()):
-        z.writestr(path, text)
+        z.writestr(path, _views(text))
 print(zpath, len(files), "files,", len(CHARTS), "charts,", len(DATASETS), "datasets")

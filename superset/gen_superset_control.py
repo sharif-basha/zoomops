@@ -3,8 +3,8 @@
 Answers: what is running now, what starts next, how today is going against plan,
 which sessions need attention, and who attended for how long.
 
-Needs these clickhouse_sync views: v_zoom_meeting, v_zoom_meeting_instance,
-v_zoom_participant_session, v_zoom_host.
+Needs these clickhouse_sync views: v_online_meeting, v_meeting_instance,
+v_meeting_participant_session, v_meeting_host.
 
 Run:  python3 gen_superset_control.py OUTPUT_DIR [SQLALCHEMY_URI] [ZIP_NAME]
 Env:  ZOOMOPS_DB_UUID / ZOOMOPS_DB_NAME / ZOOMOPS_SCHEMA bind to an existing Superset connection;
@@ -12,6 +12,7 @@ Env:  ZOOMOPS_DB_UUID / ZOOMOPS_DB_NAME / ZOOMOPS_SCHEMA bind to an existing Sup
 """
 import json
 import os
+import re
 import sys
 import uuid
 import zipfile
@@ -30,6 +31,31 @@ def uid(name):
     return str(uuid.uuid5(NS, name))
 
 
+LEGACY_VIEWS = os.environ.get("ZOOMOPS_LEGACY_VIEWS") == "1"  # 1 = views still named v_zoom_* (pre-2.0)
+_VIEW_RENAMES = [  # 2.0 view name -> pre-2.0 view name
+    ("v_meeting_instance", "v_zoom_meeting_instance"),
+    ("v_meeting_participant_session", "v_zoom_participant_session"),
+    ("v_meeting_account_admin", "v_zoom_account_admin"),
+    ("v_webinar_registrant", "v_zoom_webinar_registrant"),
+    ("v_webinar_panelist", "v_zoom_webinar_panelist"),
+    ("v_meeting_webhook_event", "v_zoom_webhook_event"),
+    ("v_meeting_sync_conflict", "v_zoom_sync_conflict"),
+    ("v_meeting_usage_daily", "v_zoom_usage_daily"),
+    ("v_meeting_audit_trail", "v_zoom_audit_trail"),
+    ("v_meeting_recording", "v_zoom_recording"),
+    ("v_meeting_api_log", "v_zoom_api_log"),
+    ("v_meeting_account", "v_zoom_account"),
+    ("v_online_meeting", "v_zoom_meeting"),
+    ("v_meeting_host", "v_zoom_host"),
+]
+
+
+def _views(text):
+    if not LEGACY_VIEWS or not isinstance(text, str):
+        return text
+    for new, old in _VIEW_RENAMES:
+        text = re.sub(rf"\b{new}\b", old, text)
+    return text
 DB_UUID = os.environ.get("ZOOMOPS_DB_UUID") or str(uuid.uuid5(uuid.UUID("5b0e1f8e-6d1c-4a52-9a0c-2c7b4d3f2a10"), "database"))
 DB_NAME = os.environ.get("ZOOMOPS_DB_NAME") or "ZoomOps ClickHouse"
 SCHEMA = os.environ.get("ZOOMOPS_SCHEMA") or None
@@ -133,9 +159,9 @@ FROM (
         CAST(m.sync_status AS Nullable(String)) AS sync_status,
         CAST(m.join_url AS Nullable(String)) AS join_url,
         {dtc("r.actual_start")} AS activity_at
-    FROM v_zoom_meeting_instance AS r
-    LEFT JOIN v_zoom_meeting AS m ON m.name = r.zoom_meeting
-    LEFT JOIN v_zoom_host AS h ON h.name = r.host
+    FROM v_meeting_instance AS r
+    LEFT JOIN v_online_meeting AS m ON m.name = r.zoom_meeting
+    LEFT JOIN v_meeting_host AS h ON h.name = r.host
     WHERE r.actual_start IS NOT NULL
 
     UNION ALL
@@ -172,14 +198,14 @@ FROM (
         CAST(m.sync_status AS Nullable(String)) AS sync_status,
         CAST(m.join_url AS Nullable(String)) AS join_url,
         {dtc("m.start_time")} AS activity_at
-    FROM v_zoom_meeting AS m
+    FROM v_online_meeting AS m
     LEFT JOIN (
         SELECT zoom_meeting, toDate(actual_start) AS d, count() AS n
-        FROM v_zoom_meeting_instance
+        FROM v_meeting_instance
         WHERE actual_start IS NOT NULL
         GROUP BY zoom_meeting, d
     ) AS x ON x.zoom_meeting = m.name AND x.d = toDate(m.start_time)
-    LEFT JOIN v_zoom_host AS h ON h.name = m.host
+    LEFT JOIN v_meeting_host AS h ON h.name = m.host
     WHERE m.start_time IS NOT NULL AND x.n = 0 AND ifNull(m.sync_status, '') != 'Completed'
 ) AS s
 """
@@ -257,9 +283,9 @@ FROM (
         toUInt8(dateDiff('minute', i.actual_start, s.join_time) > 5) AS late_join,
         toUInt8(i.actual_end IS NOT NULL AND s.leave_time IS NOT NULL AND dateDiff('minute', s.leave_time, i.actual_end) > 5) AS left_early,
         toUInt8(s.leave_time IS NULL AND i.status = 'Live') AS in_meeting_now
-    FROM v_zoom_participant_session AS s
-    INNER JOIN v_zoom_meeting_instance AS i ON i.name = s.meeting_instance
-    LEFT JOIN v_zoom_host AS h ON h.name = i.host
+    FROM v_meeting_participant_session AS s
+    INNER JOIN v_meeting_instance AS i ON i.name = s.meeting_instance
+    LEFT JOIN v_meeting_host AS h ON h.name = i.host
 ) AS p
 """,
     [
@@ -302,7 +328,7 @@ SELECT
     countIf(m.sync_status IN ('Failed', 'Conflict')) AS sync_problems,
     countIf(m.sync_status = 'Pending') AS pending_changes,
     if(busy_now > 0, 'Busy', 'Free') AS state
-FROM v_zoom_meeting AS m
+FROM v_online_meeting AS m
 GROUP BY m.zoom_account
 """,
     [
@@ -547,5 +573,5 @@ os.makedirs(OUT, exist_ok=True)
 zpath = os.path.join(OUT, ZIP_NAME)
 with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
     for path, text in sorted(files.items()):
-        z.writestr(path, text)
+        z.writestr(path, _views(text))
 print(zpath, len(files), "files,", len(CHARTS), "charts,", len(DATASETS), "datasets")

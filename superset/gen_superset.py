@@ -1,10 +1,11 @@
 """Generate a Superset (v1 import format) dashboard bundle for ZoomOps data in ClickHouse.
 
-Reads the reporting views that clickhouse_sync creates (v_zoom_*).
+Reads the reporting views that clickhouse_sync creates (v_online_meeting, v_meeting_*, …).
 Run: python3 gen_superset.py OUTPUT_DIR
 """
 import json
 import os
+import re
 import sys
 import uuid
 import zipfile
@@ -24,6 +25,31 @@ def uid(name):
 
 
 # Bind to an existing Superset connection: set ZOOMOPS_DB_UUID / ZOOMOPS_DB_NAME / ZOOMOPS_SCHEMA
+LEGACY_VIEWS = os.environ.get("ZOOMOPS_LEGACY_VIEWS") == "1"  # 1 = views still named v_zoom_* (pre-2.0)
+_VIEW_RENAMES = [  # 2.0 view name -> pre-2.0 view name
+    ("v_meeting_instance", "v_zoom_meeting_instance"),
+    ("v_meeting_participant_session", "v_zoom_participant_session"),
+    ("v_meeting_account_admin", "v_zoom_account_admin"),
+    ("v_webinar_registrant", "v_zoom_webinar_registrant"),
+    ("v_webinar_panelist", "v_zoom_webinar_panelist"),
+    ("v_meeting_webhook_event", "v_zoom_webhook_event"),
+    ("v_meeting_sync_conflict", "v_zoom_sync_conflict"),
+    ("v_meeting_usage_daily", "v_zoom_usage_daily"),
+    ("v_meeting_audit_trail", "v_zoom_audit_trail"),
+    ("v_meeting_recording", "v_zoom_recording"),
+    ("v_meeting_api_log", "v_zoom_api_log"),
+    ("v_meeting_account", "v_zoom_account"),
+    ("v_online_meeting", "v_zoom_meeting"),
+    ("v_meeting_host", "v_zoom_host"),
+]
+
+
+def _views(text):
+    if not LEGACY_VIEWS or not isinstance(text, str):
+        return text
+    for new, old in _VIEW_RENAMES:
+        text = re.sub(rf"\b{new}\b", old, text)
+    return text
 DB_UUID = os.environ.get("ZOOMOPS_DB_UUID") or uid("database")
 DB_NAME = os.environ.get("ZOOMOPS_DB_NAME") or "ZoomOps ClickHouse"
 SCHEMA = os.environ.get("ZOOMOPS_SCHEMA") or None
@@ -123,8 +149,8 @@ SELECT
     i.start_delay_minutes AS start_delay_minutes,
     i.registrants_approved AS registrants_approved,
     i.registrants_attended AS registrants_attended
-FROM v_zoom_meeting_instance AS i
-LEFT JOIN v_zoom_host AS h ON h.name = i.host
+FROM v_meeting_instance AS i
+LEFT JOIN v_meeting_host AS h ON h.name = i.host
 WHERE i.actual_start IS NOT NULL
 """,
     [
@@ -177,8 +203,8 @@ SELECT
     m.registrants_total AS registrants,
     m.registrants_pending AS registrants_pending,
     m.join_url AS join_url
-FROM v_zoom_meeting AS m
-LEFT JOIN v_zoom_host AS h ON h.name = m.host
+FROM v_online_meeting AS m
+LEFT JOIN v_meeting_host AS h ON h.name = m.host
 WHERE m.sync_status NOT IN ('Deleted', 'Deleted Remotely')
 """,
     [
@@ -214,8 +240,8 @@ SELECT
     s.join_time AS joined_at,
     s.leave_time AS left_at,
     round(ifNull(s.duration_sec, 0) / 60, 1) AS minutes
-FROM v_zoom_participant_session AS s
-INNER JOIN v_zoom_meeting_instance AS i ON i.name = s.meeting_instance
+FROM v_meeting_participant_session AS s
+INNER JOIN v_meeting_instance AS i ON i.name = s.meeting_instance
 """,
     [
         col("row_id", "String", "Row"), col("zoom_account", "String", "Meeting Account"), col("event_type", "String", "Type"),
@@ -250,8 +276,8 @@ SELECT
     r.attended AS attended,
     r.attended_minutes AS attended_minutes,
     r.registered_at AS registered_at
-FROM v_zoom_webinar_registrant AS r
-LEFT JOIN v_zoom_meeting AS w ON w.name = r.zoom_webinar
+FROM v_webinar_registrant AS r
+LEFT JOIN v_online_meeting AS w ON w.name = r.zoom_webinar
 """,
     [
         col("row_id", "String", "Row"), col("event_type", "String", "Type"), col("zoom_account", "String", "Meeting Account"),
@@ -286,8 +312,8 @@ SELECT
     countIf(i.actual_start >= now() - INTERVAL 30 DAY) AS sessions_30d,
     round(sumIf(ifNull(i.duration_min, 0), i.actual_start >= now() - INTERVAL 30 DAY) / 60, 1) AS hours_30d,
     max(i.actual_start) AS last_session
-FROM v_zoom_host AS h
-LEFT JOIN v_zoom_meeting_instance AS i ON i.host = h.name
+FROM v_meeting_host AS h
+LEFT JOIN v_meeting_instance AS i ON i.host = h.name
 GROUP BY zoom_account, host_name, email, licence, webinar_licence
 """,
     [
@@ -530,5 +556,5 @@ os.makedirs(OUT, exist_ok=True)
 zpath = os.path.join(OUT, ZIP_NAME)
 with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
     for path, text in sorted(files.items()):
-        z.writestr(path, text)
+        z.writestr(path, _views(text))
 print(zpath, len(files), "files,", len(CHARTS), "charts,", len(DATASETS), "datasets")
