@@ -129,7 +129,7 @@ WHERE i.actual_start IS NOT NULL
 """,
     [
         col("run_id", "String", "Run"), col("event_type", "String", "Type"),
-        col("zoom_account", "String", "Zoom Account"), col("host_name", "String", "Host"),
+        col("zoom_account", "String", "Meeting Account"), col("host_name", "String", "Host"),
         col("topic", "String", "Topic"), col("session", "String", "Meeting / Webinar"),
         col("started_at", "DateTime64(6)", "Started at", dttm=True), col("ended_at", "DateTime64(6)", "Ended at", dttm=True),
         col("start_hour", "UInt8", "Start hour"), col("status", "String", "Status"),
@@ -155,7 +155,7 @@ WHERE i.actual_start IS NOT NULL
         metric("late_joiners_sum", "sum(ifNull(late_joiners, 0))", "Late joiners", ",d"),
     ],
     main_dttm="started_at",
-    desc="One row per meeting or webinar that actually ran (Zoom Meeting Instance).",
+    desc="One row per meeting or webinar that actually ran (Meeting Instance).",
 )
 
 dataset(
@@ -183,7 +183,7 @@ WHERE m.sync_status NOT IN ('Deleted', 'Deleted Remotely')
 """,
     [
         col("session", "String", "Meeting / Webinar"), col("event_type", "String", "Type"),
-        col("zoom_account", "String", "Zoom Account"), col("host_name", "String", "Host"), col("topic", "String", "Topic"),
+        col("zoom_account", "String", "Meeting Account"), col("host_name", "String", "Host"), col("topic", "String", "Topic"),
         col("schedule", "String", "Schedule"), col("starts_at", "DateTime64(6)", "Starts at", dttm=True),
         col("ends_at", "DateTime64(6)", "Ends at", dttm=True), col("duration_min", "Int64", "Duration (min)"),
         col("sync_status", "String", "Sync status"), col("created_from", "String", "Created from"),
@@ -195,7 +195,7 @@ WHERE m.sync_status NOT IN ('Deleted', 'Deleted Remotely')
         metric("scheduled_hours", "round(sum(ifNull(duration_min, 0)) / 60, 1)", "Scheduled hours", ",.1f"),
     ],
     main_dttm="starts_at",
-    desc="Every meeting and webinar in ZoomOps (Zoom Meeting), excluding cancelled ones.",
+    desc="Every meeting and webinar in ZoomOps (Online Meeting), excluding cancelled ones.",
 )
 
 dataset(
@@ -218,7 +218,7 @@ FROM v_zoom_participant_session AS s
 INNER JOIN v_zoom_meeting_instance AS i ON i.name = s.meeting_instance
 """,
     [
-        col("row_id", "String", "Row"), col("zoom_account", "String", "Zoom Account"), col("event_type", "String", "Type"),
+        col("row_id", "String", "Row"), col("zoom_account", "String", "Meeting Account"), col("event_type", "String", "Type"),
         col("topic", "String", "Topic"), col("run_id", "String", "Run"), col("participant", "String", "Participant"),
         col("email", "String", "Email"), col("person_key", "String", "Person"), col("audience", "String", "Internal / External"),
         col("joined_at", "DateTime64(6)", "Joined at", dttm=True), col("left_at", "DateTime64(6)", "Left at", dttm=True),
@@ -231,7 +231,7 @@ INNER JOIN v_zoom_meeting_instance AS i ON i.name = s.meeting_instance
         metric("hours_attended", "round(sum(minutes) / 60, 1)", "Hours attended", ",.1f"),
     ],
     main_dttm="joined_at",
-    desc="One row per join/leave of one participant (Zoom Participant Session).",
+    desc="One row per join/leave of one participant (Meeting Participant Session).",
 )
 
 dataset(
@@ -254,7 +254,7 @@ FROM v_zoom_webinar_registrant AS r
 LEFT JOIN v_zoom_meeting AS w ON w.name = r.zoom_webinar
 """,
     [
-        col("row_id", "String", "Row"), col("event_type", "String", "Type"), col("zoom_account", "String", "Zoom Account"),
+        col("row_id", "String", "Row"), col("event_type", "String", "Type"), col("zoom_account", "String", "Meeting Account"),
         col("topic", "String", "Webinar"), col("session", "String", "Webinar ID"),
         col("webinar_start", "DateTime64(6)", "Webinar start", dttm=True), col("registrant", "String", "Registrant"),
         col("email", "String", "Email"), col("status", "String", "Status"), col("attended", "UInt8", "Attended"),
@@ -291,7 +291,7 @@ LEFT JOIN v_zoom_meeting_instance AS i ON i.host = h.name
 GROUP BY zoom_account, host_name, email, licence, webinar_licence
 """,
     [
-        col("zoom_account", "String", "Zoom Account"), col("host_name", "String", "Host"), col("email", "String", "Email"),
+        col("zoom_account", "String", "Meeting Account"), col("host_name", "String", "Host"), col("email", "String", "Email"),
         col("licence", "String", "Licence"), col("webinar_licence", "String", "Webinar licence"),
         col("sessions_30d", "UInt64", "Sessions (30 days)"), col("hours_30d", "Float64", "Hours (30 days)"),
         col("last_session", "DateTime64(6)", "Last session", dttm=True),
@@ -457,7 +457,7 @@ def markdown(n, text, height=12):
                      "meta": {"width": 12, "height": height, "code": text}}
 
 
-markdown(0, "#### Zoom Analytics · all accounts\nUse the filters on the left: **Zoom Account**, **Type** and **Time range**. "
+markdown(0, "#### Zoom Analytics · all accounts\nUse the filters on the left: **Meeting Account**, **Type** and **Time range**. "
             "Upcoming sessions and host utilisation ignore the time range. Data comes from ClickHouse (synced from ZoomOps).", 10)
 row(1, [(k_sessions, 2), (k_hours, 2), (k_people, 2), (k_att, 2), (k_upcoming, 2), (k_noshow, 2)], 22)
 row(2, [(c_hours_day, 8), (c_type_pie, 4)])
@@ -493,7 +493,7 @@ def native_filter(fid, name, ftype, column, ds, excluded, default=None, control=
 native = [
     native_filter("NATIVE_FILTER-time", "Time range", "filter_time", None, None, no_time,
                   default={"extraFormData": {"time_range": "Last month"}, "filterState": {"value": "Last month"}, "ownState": {}}),
-    native_filter("NATIVE_FILTER-account", "Zoom Account", "filter_select", "zoom_account", "zoomops_scheduled_sessions", [],
+    native_filter("NATIVE_FILTER-account", "Meeting Account", "filter_select", "zoom_account", "zoomops_scheduled_sessions", [],
                   control={"enableEmptyFilter": False, "defaultToFirstItem": False, "multiSelect": True,
                            "searchAllOptions": False, "inverseSelection": False}),
     native_filter("NATIVE_FILTER-type", "Type", "filter_select", "event_type", "zoomops_scheduled_sessions", no_type,

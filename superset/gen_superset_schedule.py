@@ -125,7 +125,7 @@ WHERE m.sync_status NOT IN ('Deleted', 'Deleted Remotely') AND m.start_time IS N
 """,
     [
         col("session", "String", "Meeting / Webinar"), col("event_type", "String", "Type"),
-        col("zoom_account", "String", "Zoom Account"), col("host_id", "String", "Host (Zoom user ID)"),
+        col("zoom_account", "String", "Meeting Account"), col("host_id", "String", "Host (Zoom user ID)"),
         col("topic", "String", "Topic"), col("schedule", "String", "Schedule"),
         col("starts_at", "DateTime64(6)", "Starts at", dttm=True), col("ends_at", "DateTime64(6)", "Ends at", dttm=True),
         col("start_hour", "UInt8", "Start hour"), col("duration_min", "Int64", "Duration (min)"),
@@ -147,7 +147,7 @@ WHERE m.sync_status NOT IN ('Deleted', 'Deleted Remotely') AND m.start_time IS N
         metric("accounts_used", "uniqExact(zoom_account)", "Accounts used", ",d"),
     ],
     main_dttm="starts_at",
-    desc="Every meeting and webinar in ZoomOps (Zoom Meeting), excluding cancelled ones. Needs only v_zoom_meeting.",
+    desc="Every meeting and webinar in ZoomOps (Online Meeting), excluding cancelled ones. Needs only v_zoom_meeting.",
 )
 
 # ---------------------------------------------------------------- charts
@@ -293,7 +293,7 @@ def markdown(n, text, height=12):
                      "meta": {"width": 12, "height": height, "code": text}}
 
 
-markdown(0, "#### Zoom schedule · all accounts\\nFilters on the left: **Zoom Account**, **Type**, **Time range**. "
+markdown(0, "#### Zoom schedule · all accounts\\nFilters on the left: **Meeting Account**, **Type**, **Time range**. "
             "'Today', 'Next 7 days', the upcoming list and sync status ignore the time range. "
             "Built on v_zoom_meeting only; attendance analytics need the other ZoomOps tables synced to ClickHouse.", 10)
 row(1, [(k1, 2), (k2, 2), (k3, 2), (k4, 2), (k5, 2), (k6, 2)], 22)
@@ -327,7 +327,7 @@ def native_filter(fid, name, ftype, column, ds, excluded, default=None, control=
 native = [
     native_filter("NATIVE_FILTER-time", "Time range", "filter_time", None, None, no_time,
                   default={"extraFormData": {"time_range": "Last month"}, "filterState": {"value": "Last month"}, "ownState": {}}),
-    native_filter("NATIVE_FILTER-account", "Zoom Account", "filter_select", "zoom_account", DS, [],
+    native_filter("NATIVE_FILTER-account", "Meeting Account", "filter_select", "zoom_account", DS, [],
                   control={"enableEmptyFilter": False, "defaultToFirstItem": False, "multiSelect": True,
                            "searchAllOptions": False, "inverseSelection": False}),
     native_filter("NATIVE_FILTER-type", "Type", "filter_select", "event_type", DS, [],

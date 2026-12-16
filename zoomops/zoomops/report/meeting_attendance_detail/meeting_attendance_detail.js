@@ -16,21 +16,21 @@ frappe.query_reports["Meeting Attendance Detail"] = {
 		},
 		{
 			fieldname: "zoom_account",
-			label: __("Zoom Account"),
+			label: __("Meeting Account"),
 			fieldtype: "Link",
-			options: "Zoom Account",
+			options: "Meeting Account",
 		},
 		{
 			fieldname: "meeting_instance",
 			label: __("Meeting Instance"),
 			fieldtype: "Link",
-			options: "Zoom Meeting Instance",
+			options: "Meeting Instance",
 		},
 		{
 			fieldname: "zoom_meeting",
-			label: __("Zoom Meeting"),
+			label: __("Online Meeting"),
 			fieldtype: "Link",
-			options: "Zoom Meeting",
+			options: "Online Meeting",
 		},
 		{
 			fieldname: "external_only",

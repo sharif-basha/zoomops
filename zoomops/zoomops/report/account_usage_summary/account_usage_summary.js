@@ -16,9 +16,9 @@ frappe.query_reports["Account Usage Summary"] = {
 		},
 		{
 			fieldname: "zoom_account",
-			label: __("Zoom Account"),
+			label: __("Meeting Account"),
 			fieldtype: "Link",
-			options: "Zoom Account",
+			options: "Meeting Account",
 		},
 	],
 };

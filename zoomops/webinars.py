@@ -146,7 +146,7 @@ def _dial_in(doc, limit=3):
 def panelist_invitation(doc, row):
     """Full invitation text for one panelist, like Zoom's own panelist invitation."""
     passcode = doc.get_password("passcode", raise_exception=False) if doc.get("passcode") else None
-    host = frappe.db.get_value("Zoom Host", doc.host, "display_name") if doc.host else None
+    host = frappe.db.get_value("Meeting Host", doc.host, "display_name") if doc.host else None
     lines = [
         _("Dear {0},").format(row.panelist_name or row.email),
         "",
@@ -205,7 +205,7 @@ def push_panelists(doc, client):
             client.delete(f"/webinars/{webinar_id}/panelists/{p['id']}")
     if to_add or to_remove:
         remote = _remote_panelists(client, webinar_id)
-        write_audit("Webinar Panelists Updated", "Zoom Meeting", doc.name, doc.zoom_account,
+        write_audit("Webinar Panelists Updated", "Online Meeting", doc.name, doc.zoom_account,
                     after={"added": [p["email"] for p in to_add], "removed": [p.get("email") for p in to_remove]},
                     origin="Desk")
     changed = _fill_rows_from_remote(doc, remote)
@@ -256,28 +256,28 @@ def _upsert_registrant(webinar, account, r, status):
         "join_url": r.get("join_url"),
         "registered_at": from_zoom_time(r.get("create_time")),
     }
-    name = frappe.db.get_value("Zoom Webinar Registrant", {"registrant_key": key})
+    name = frappe.db.get_value("Webinar Registrant", {"registrant_key": key})
     if name:
-        current = frappe.db.get_value("Zoom Webinar Registrant", name, list(values), as_dict=True)
+        current = frappe.db.get_value("Webinar Registrant", name, list(values), as_dict=True)
         changes = {k: v for k, v in values.items() if str(current.get(k) if current.get(k) is not None else "")
                    != str(v if v is not None else "")}
         if changes:
-            frappe.db.set_value("Zoom Webinar Registrant", name, changes)
+            frappe.db.set_value("Webinar Registrant", name, changes)
     else:
-        frappe.get_doc({"doctype": "Zoom Webinar Registrant", "registrant_key": key, **values}).insert(ignore_permissions=True)
+        frappe.get_doc({"doctype": "Webinar Registrant", "registrant_key": key, **values}).insert(ignore_permissions=True)
 
 
 def update_registrant_counts(webinar):
-    total = frappe.db.count("Zoom Webinar Registrant", {"zoom_webinar": webinar, "status": ["in", ["Approved", "Pending"]]})
-    pending = frappe.db.count("Zoom Webinar Registrant", {"zoom_webinar": webinar, "status": "Pending"})
-    current = frappe.db.get_value("Zoom Meeting", webinar, ["registrants_total", "registrants_pending"], as_dict=True) or {}
+    total = frappe.db.count("Webinar Registrant", {"zoom_webinar": webinar, "status": ["in", ["Approved", "Pending"]]})
+    pending = frappe.db.count("Webinar Registrant", {"zoom_webinar": webinar, "status": "Pending"})
+    current = frappe.db.get_value("Online Meeting", webinar, ["registrants_total", "registrants_pending"], as_dict=True) or {}
     if (current.get("registrants_total"), current.get("registrants_pending")) != (total, pending):
-        frappe.db.set_value("Zoom Meeting", webinar, {"registrants_total": total, "registrants_pending": pending},
+        frappe.db.set_value("Online Meeting", webinar, {"registrants_total": total, "registrants_pending": pending},
                             update_modified=False)
 
 
 def sync_registrants(webinar, client=None):
-    doc = frappe.get_doc("Zoom Meeting", webinar)
+    doc = frappe.get_doc("Online Meeting", webinar)
     if doc.event_type != "Webinar" or not doc.zoom_meeting_id or doc.approval_type == "No Registration":
         return 0
     client = client or ZoomClient(doc.zoom_account, actor="Administrator", origin="Scheduler")
@@ -299,7 +299,7 @@ def update_registrant_status(registrant_names, action):
     if action not in ("approve", "deny"):
         frappe.throw(_("Unknown action {0}").format(action))
     rows = frappe.get_all(
-        "Zoom Webinar Registrant",
+        "Webinar Registrant",
         filters={"name": ["in", registrant_names]},
         fields=["name", "zoom_webinar", "registrant_id", "email"],
     )
@@ -307,7 +307,7 @@ def update_registrant_status(registrant_names, action):
     for r in rows:
         by_webinar.setdefault(r.zoom_webinar, []).append(r)
     for webinar, regs in by_webinar.items():
-        w = frappe.get_doc("Zoom Meeting", webinar)
+        w = frappe.get_doc("Online Meeting", webinar)
         w.check_permission("write")
         client = ZoomClient(w.zoom_account, origin="Desk")
         for i in range(0, len(regs), 30):
@@ -317,15 +317,15 @@ def update_registrant_status(registrant_names, action):
                 json_body={"action": action, "registrants": [{"id": r.registrant_id, "email": r.email} for r in batch]},
             )
         for r in regs:
-            frappe.db.set_value("Zoom Webinar Registrant", r.name, "status", "Approved" if action == "approve" else "Denied")
+            frappe.db.set_value("Webinar Registrant", r.name, "status", "Approved" if action == "approve" else "Denied")
         update_registrant_counts(webinar)
-        write_audit(f"Webinar Registrants {'Approved' if action == 'approve' else 'Denied'}", "Zoom Meeting", webinar,
+        write_audit(f"Webinar Registrants {'Approved' if action == 'approve' else 'Denied'}", "Online Meeting", webinar,
                     w.zoom_account, after={"emails": [r.email for r in regs]}, origin="Desk")
     return len(rows)
 
 
 def add_registrant(webinar, email, first_name, last_name=None):
-    w = frappe.get_doc("Zoom Meeting", webinar)
+    w = frappe.get_doc("Online Meeting", webinar)
     w.check_permission("write")
     if w.event_type != "Webinar":
         frappe.throw(_("Registrants exist only for webinars."))
@@ -338,14 +338,14 @@ def add_registrant(webinar, email, first_name, last_name=None):
     if last_name:
         body["last_name"] = last_name
     result = client.post(f"/webinars/{w.zoom_meeting_id}/registrants", json_body=body)
-    write_audit("Webinar Registrant Added", "Zoom Meeting", webinar, w.zoom_account, after={"email": email}, origin="Desk")
+    write_audit("Webinar Registrant Added", "Online Meeting", webinar, w.zoom_account, after={"email": email}, origin="Desk")
     sync_registrants(webinar, client)
     return result.get("join_url")
 
 
 def sync_upcoming_registrants(account, client):
     webinars = frappe.get_all(
-        "Zoom Meeting",
+        "Online Meeting",
         filters={
             "event_type": "Webinar",
             "zoom_account": account,

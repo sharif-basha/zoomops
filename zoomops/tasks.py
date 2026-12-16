@@ -5,7 +5,7 @@ from frappe.utils import add_days, add_to_date, cint, getdate, now_datetime, tod
 
 def _enabled_accounts():
     return frappe.get_all(
-        "Zoom Account",
+        "Meeting Account",
         filters={"enabled": 1, "auth_status": ["in", ["Active", "Not Connected"]]},
         pluck="name",
     )
@@ -27,7 +27,7 @@ def retry_pending_meetings():
     from zoomops.meetings import enqueue_push
 
     cutoff = add_to_date(now_datetime(), minutes=-2)
-    for doctype in ("Zoom Meeting",):
+    for doctype in ("Online Meeting",):
         pending = frappe.get_all(
             doctype,
             filters={"sync_status": "Pending", "modified": ["<", cutoff]},
@@ -42,7 +42,7 @@ def finalize_ended_instances():
     delay = cint(frappe.db.get_single_value("ZoomOps Settings", "finalize_delay_minutes") or 15)
     cutoff = add_to_date(now_datetime(), minutes=-delay)
     rows = frappe.get_all(
-        "Zoom Meeting Instance",
+        "Meeting Instance",
         filters={"status": "Ended", "actual_end": ["<", cutoff], "finalize_attempts": ["<", 3]},
         pluck="name",
         limit=100,
@@ -52,19 +52,19 @@ def finalize_ended_instances():
                        job_id=f"zoomops-finalize-{name}", deduplicate=True)
     # meetings that never received meeting.ended (missed webhook): close after 24h
     stale = frappe.get_all(
-        "Zoom Meeting Instance",
+        "Meeting Instance",
         filters={"status": "Live", "actual_start": ["<", add_to_date(now_datetime(), hours=-24)]},
         pluck="name",
         limit=100,
     )
     for name in stale:
-        frappe.db.set_value("Zoom Meeting Instance", name, "status", "Ended")
+        frappe.db.set_value("Meeting Instance", name, "status", "Ended")
 
 
 def requeue_stuck_webhooks():
     cutoff = add_to_date(now_datetime(), minutes=-5)
     events = frappe.get_all(
-        "Zoom Webhook Event",
+        "Meeting Webhook Event",
         filters={"status": "Queued", "received_at": ["<", cutoff], "attempts": ["<", 5]},
         pluck="name",
         limit=500,
@@ -89,9 +89,9 @@ def daily_rollup():
 def cleanup_old_logs():
     settings = frappe.get_single("ZoomOps Settings")
     rules = [
-        ("Zoom API Log", cint(settings.api_log_retention_days)),
-        ("Zoom Webhook Event", cint(settings.webhook_event_retention_days)),
-        ("Zoom Participant Session", cint(settings.participant_retention_days)),
+        ("Meeting API Log", cint(settings.api_log_retention_days)),
+        ("Meeting Webhook Event", cint(settings.webhook_event_retention_days)),
+        ("Meeting Participant Session", cint(settings.participant_retention_days)),
     ]
     for doctype, days in rules:
         if days <= 0:

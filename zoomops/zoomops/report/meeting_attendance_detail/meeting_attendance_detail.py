@@ -8,9 +8,9 @@ from frappe.utils import flt, getdate
 def execute(filters=None):
     filters = frappe._dict(filters or {})
     columns = [
-        {"label": _("Meeting"), "fieldname": "meeting_instance", "fieldtype": "Link", "options": "Zoom Meeting Instance", "width": 120},
+        {"label": _("Meeting"), "fieldname": "meeting_instance", "fieldtype": "Link", "options": "Meeting Instance", "width": 120},
         {"label": _("Topic"), "fieldname": "topic", "fieldtype": "Data", "width": 200},
-        {"label": _("Account"), "fieldname": "zoom_account", "fieldtype": "Link", "options": "Zoom Account", "width": 130},
+        {"label": _("Account"), "fieldname": "zoom_account", "fieldtype": "Link", "options": "Meeting Account", "width": 130},
         {"label": _("Participant"), "fieldname": "display_name", "fieldtype": "Data", "width": 170},
         {"label": _("Email"), "fieldname": "user_email", "fieldtype": "Data", "width": 190},
         {"label": _("Internal"), "fieldname": "internal_user", "fieldtype": "Check", "width": 80},
@@ -31,7 +31,7 @@ def execute(filters=None):
         conditions.append(["internal_user", "=", 0])
 
     rows = frappe.get_list(
-        "Zoom Participant Session",
+        "Meeting Participant Session",
         filters=conditions,
         fields=["meeting_instance", "zoom_account", "display_name", "user_email", "internal_user",
                 "join_time", "leave_time", "duration_sec", "source"],
@@ -41,7 +41,7 @@ def execute(filters=None):
     instances = {}
     names = list({r.meeting_instance for r in rows})
     for chunk in range(0, len(names), 500):
-        for inst in frappe.get_all("Zoom Meeting Instance", filters={"name": ["in", names[chunk:chunk + 500]]},
+        for inst in frappe.get_all("Meeting Instance", filters={"name": ["in", names[chunk:chunk + 500]]},
                                    fields=["name", "topic", "duration_min"]):
             instances[inst.name] = inst
     for r in rows:

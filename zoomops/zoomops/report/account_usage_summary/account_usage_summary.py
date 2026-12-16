@@ -6,7 +6,7 @@ from frappe.utils import flt
 def execute(filters=None):
     filters = frappe._dict(filters or {})
     columns = [
-        {"label": _("Zoom Account"), "fieldname": "zoom_account", "fieldtype": "Link", "options": "Zoom Account", "width": 180},
+        {"label": _("Meeting Account"), "fieldname": "zoom_account", "fieldtype": "Link", "options": "Meeting Account", "width": 180},
         {"label": _("Meetings"), "fieldname": "meetings", "fieldtype": "Int", "width": 100},
         {"label": _("Meeting Minutes"), "fieldname": "minutes", "fieldtype": "Float", "precision": 0, "width": 130},
         {"label": _("Avg Duration (min)"), "fieldname": "avg_duration", "fieldtype": "Float", "precision": 1, "width": 140},
@@ -15,7 +15,7 @@ def execute(filters=None):
         {"label": _("Avg Attendance %"), "fieldname": "attendance", "fieldtype": "Percent", "width": 140},
         {"label": _("Peak Active Hosts / Day"), "fieldname": "hosts", "fieldtype": "Int", "width": 170},
     ]
-    allowed = frappe.get_list("Zoom Account", pluck="name")
+    allowed = frappe.get_list("Meeting Account", pluck="name")
     if filters.zoom_account:
         allowed = [a for a in allowed if a == filters.zoom_account]
     if not allowed:
@@ -29,7 +29,7 @@ def execute(filters=None):
                   sum(participant_minutes) as participant_minutes,
                   avg(nullif(avg_attendance_percent, 0)) as attendance,
                   max(active_hosts) as hosts
-           from `tabZoom Usage Daily`
+           from `tabMeeting Usage Daily`
            where date between %(from_date)s and %(to_date)s and zoom_account in %(accounts)s
            group by zoom_account
            order by minutes desc""",

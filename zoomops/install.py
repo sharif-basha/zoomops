@@ -29,14 +29,14 @@ def set_default_settings():
 
 
 def add_indexes():
-    frappe.db.add_index("Zoom Meeting", ["host", "start_time"])
-    frappe.db.add_index("Zoom Meeting", ["zoom_account", "start_time"])
-    frappe.db.add_index("Zoom Meeting Instance", ["zoom_account", "actual_start"])
-    frappe.db.add_index("Zoom Participant Session", ["meeting_instance", "join_time"])
-    frappe.db.add_index("Zoom Webhook Event", ["status", "received_at"])
-    frappe.db.add_index("Zoom API Log", ["zoom_account", "creation"])
-    frappe.db.add_index("Zoom Meeting Instance", ["zoom_meeting"])
-    frappe.db.add_index("Zoom Webinar Registrant", ["zoom_webinar", "status"])
+    frappe.db.add_index("Online Meeting", ["host", "start_time"])
+    frappe.db.add_index("Online Meeting", ["zoom_account", "start_time"])
+    frappe.db.add_index("Meeting Instance", ["zoom_account", "actual_start"])
+    frappe.db.add_index("Meeting Participant Session", ["meeting_instance", "join_time"])
+    frappe.db.add_index("Meeting Webhook Event", ["status", "received_at"])
+    frappe.db.add_index("Meeting API Log", ["zoom_account", "creation"])
+    frappe.db.add_index("Meeting Instance", ["zoom_meeting"])
+    frappe.db.add_index("Webinar Registrant", ["zoom_webinar", "status"])
 
 
 def before_install():

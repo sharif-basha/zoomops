@@ -119,7 +119,7 @@ class ZoomClient:
             body = self._json(resp) if resp is not None else {}
             log = frappe.get_doc(
                 {
-                    "doctype": "Zoom API Log",
+                    "doctype": "Meeting API Log",
                     "zoom_account": self.account,
                     "method": method,
                     "endpoint": path[:140],

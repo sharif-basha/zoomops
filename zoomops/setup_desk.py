@@ -7,58 +7,58 @@ MODULE = "ZoomOps"
 
 NUMBER_CARDS = [
     {
-        "label": "Zoom Meetings Today",
-        "document_type": "Zoom Meeting",
+        "label": "Meetings Today",
+        "document_type": "Online Meeting",
         "filters": [
-            ["Zoom Meeting", "event_type", "=", "Meeting", False],
-            ["Zoom Meeting", "start_time", "Timespan", "today", False],
-            ["Zoom Meeting", "sync_status", "not in", ["Deleted", "Deleted Remotely"], False],
+            ["Online Meeting", "event_type", "=", "Meeting", False],
+            ["Online Meeting", "start_time", "Timespan", "today", False],
+            ["Online Meeting", "sync_status", "not in", ["Deleted", "Deleted Remotely"], False],
         ],
         "color": "#2D8CFF",
     },
     {
-        "label": "Zoom Webinars Today",
-        "document_type": "Zoom Meeting",
+        "label": "Webinars Today",
+        "document_type": "Online Meeting",
         "filters": [
-            ["Zoom Meeting", "event_type", "=", "Webinar", False],
-            ["Zoom Meeting", "start_time", "Timespan", "today", False],
-            ["Zoom Meeting", "sync_status", "not in", ["Deleted", "Deleted Remotely"], False],
+            ["Online Meeting", "event_type", "=", "Webinar", False],
+            ["Online Meeting", "start_time", "Timespan", "today", False],
+            ["Online Meeting", "sync_status", "not in", ["Deleted", "Deleted Remotely"], False],
         ],
         "color": "#7575FF",
     },
     {
-        "label": "Zoom Meetings Live Now",
-        "document_type": "Zoom Meeting Instance",
-        "filters": [["Zoom Meeting Instance", "status", "=", "Live", False]],
+        "label": "Meetings Live Now",
+        "document_type": "Meeting Instance",
+        "filters": [["Meeting Instance", "status", "=", "Live", False]],
         "color": "#29CD42",
     },
     {
-        "label": "Zoom Sync Issues",
-        "document_type": "Zoom Meeting",
-        "filters": [["Zoom Meeting", "sync_status", "in", ["Failed", "Conflict"], False]],
+        "label": "Meeting Sync Issues",
+        "document_type": "Online Meeting",
+        "filters": [["Online Meeting", "sync_status", "in", ["Failed", "Conflict"], False]],
         "color": "#E24C4C",
     },
     {
-        "label": "Zoom Accounts Needing Attention",
-        "document_type": "Zoom Account",
-        "filters": [["Zoom Account", "auth_status", "in", ["Reauthorization Required", "Not Connected"], False]],
+        "label": "Meeting Accounts Needing Attention",
+        "document_type": "Meeting Account",
+        "filters": [["Meeting Account", "auth_status", "in", ["Reauthorization Required", "Not Connected"], False]],
         "color": "#ECAD4B",
     },
 ]
 
 CHARTS = [
     {
-        "chart_name": "Zoom Meetings Held",
+        "chart_name": "Meetings Held",
         "chart_type": "Count",
-        "document_type": "Zoom Meeting Instance",
+        "document_type": "Meeting Instance",
         "based_on": "actual_start",
         "type": "Line",
         "color": "#2D8CFF",
     },
     {
-        "chart_name": "Zoom Meeting Minutes",
+        "chart_name": "Meeting Minutes",
         "chart_type": "Sum",
-        "document_type": "Zoom Usage Daily",
+        "document_type": "Meeting Usage Daily",
         "based_on": "date",
         "value_based_on": "meeting_minutes",
         "type": "Bar",
@@ -68,43 +68,43 @@ CHARTS = [
 
 SHORTCUTS = [
     {"label": "Control Room", "type": "Page", "link_to": "zoom-control-room", "color": "Orange"},
-    {"label": "New Meeting", "type": "URL", "url": "/app/zoom-meeting/new?event_type=Meeting", "color": "Blue"},
-    {"label": "Meetings & Webinars", "type": "DocType", "link_to": "Zoom Meeting", "doc_view": "List", "color": "Grey"},
-    {"label": "Calendar", "type": "DocType", "link_to": "Zoom Meeting", "doc_view": "Calendar", "color": "Grey"},
-    {"label": "New Webinar", "type": "URL", "url": "/app/zoom-meeting/new?event_type=Webinar", "color": "Purple"},
-    {"label": "Webinars", "type": "URL", "url": "/app/zoom-meeting?event_type=Webinar", "color": "Grey"},
-    {"label": "Meeting Instances", "type": "DocType", "link_to": "Zoom Meeting Instance", "doc_view": "List", "color": "Grey"},
+    {"label": "New Meeting", "type": "URL", "url": "/app/online-meeting/new?event_type=Meeting", "color": "Blue"},
+    {"label": "Meetings & Webinars", "type": "DocType", "link_to": "Online Meeting", "doc_view": "List", "color": "Grey"},
+    {"label": "Calendar", "type": "DocType", "link_to": "Online Meeting", "doc_view": "Calendar", "color": "Grey"},
+    {"label": "New Webinar", "type": "URL", "url": "/app/online-meeting/new?event_type=Webinar", "color": "Purple"},
+    {"label": "Webinars", "type": "URL", "url": "/app/online-meeting?event_type=Webinar", "color": "Grey"},
+    {"label": "Meeting Instances", "type": "DocType", "link_to": "Meeting Instance", "doc_view": "List", "color": "Grey"},
 ]
 
 CARDS = [
     ("Meetings", [
-        ("Page", "zoom-control-room", "Zoom Control Room"),
-        ("DocType", "Zoom Meeting"),
-        ("DocType", "Zoom Meeting Instance"),
-        ("DocType", "Zoom Recording"),
-        ("DocType", "Zoom Sync Conflict"),
+        ("Page", "zoom-control-room", "Meetings Control Room"),
+        ("DocType", "Online Meeting"),
+        ("DocType", "Meeting Instance"),
+        ("DocType", "Meeting Recording"),
+        ("DocType", "Meeting Sync Conflict"),
     ]),
     ("Webinars", [
-        ("DocType", "Zoom Webinar Registrant", "Webinar Registrants"),
+        ("DocType", "Webinar Registrant", "Webinar Registrants"),
         ("Report", "Webinar Attendance"),
     ]),
     ("Attendance & Usage", [
         ("Report", "Account Usage Summary"),
         ("Report", "Meeting Attendance Detail"),
         ("Report", "Host Activity"),
-        ("DocType", "Zoom Participant Session"),
-        ("DocType", "Zoom Usage Daily"),
+        ("DocType", "Meeting Participant Session"),
+        ("DocType", "Meeting Usage Daily"),
     ]),
     ("Setup", [
-        ("DocType", "Zoom Account"),
-        ("DocType", "Zoom Host"),
+        ("DocType", "Meeting Account"),
+        ("DocType", "Meeting Host"),
         ("DocType", "ZoomOps Settings"),
         ("Report", "Sync Health"),
     ]),
     ("Compliance", [
-        ("DocType", "Zoom Audit Trail"),
-        ("DocType", "Zoom API Log"),
-        ("DocType", "Zoom Webhook Event"),
+        ("DocType", "Meeting Audit Trail"),
+        ("DocType", "Meeting API Log"),
+        ("DocType", "Meeting Webhook Event"),
     ]),
 ]
 
@@ -238,11 +238,26 @@ def _make_workspace():
         ws.insert()
 
 
+LEGACY_WIDGETS = {  # names before 2.0; replaced by the cards and charts above
+    "Number Card": ["Zoom Meetings Today", "Zoom Webinars Today", "Zoom Meetings Live Now", "Zoom Sync Issues",
+                    "Zoom Accounts Needing Attention"],
+    "Dashboard Chart": ["Zoom Meetings Held", "Zoom Meeting Minutes"],
+}
+
+
+def _remove_legacy_widgets():
+    for doctype, names in LEGACY_WIDGETS.items():
+        for name in names:
+            if frappe.db.exists(doctype, name):
+                frappe.delete_doc(doctype, name, ignore_permissions=True, force=True)
+
+
 def setup_desk():
     try:
         _make_number_cards()
         _make_charts()
         _make_workspace()
+        _remove_legacy_widgets()
     except Exception:
         # Desk widgets are a convenience; never block install or migrate on them.
         frappe.log_error(title="ZoomOps: could not create workspace widgets")

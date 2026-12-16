@@ -16,9 +16,9 @@ frappe.query_reports["Host Activity"] = {
 		},
 		{
 			fieldname: "zoom_account",
-			label: __("Zoom Account"),
+			label: __("Meeting Account"),
 			fieldtype: "Link",
-			options: "Zoom Account",
+			options: "Meeting Account",
 		},
 	],
 };

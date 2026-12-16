@@ -33,9 +33,9 @@ def receive(account=None):
         return _json_response({"error": "invalid json"}, 400)
 
     account = account or frappe.request.args.get("account")
-    if not account or not frappe.db.exists("Zoom Account", account):
+    if not account or not frappe.db.exists("Meeting Account", account):
         return _json_response({"error": "unknown account"}, 404)
-    secret = frappe.get_doc("Zoom Account", account).get_password("webhook_secret_token", raise_exception=False)
+    secret = frappe.get_doc("Meeting Account", account).get_password("webhook_secret_token", raise_exception=False)
     if not secret:
         return _json_response({"error": "webhook secret not configured"}, 400)
 
@@ -54,12 +54,12 @@ def receive(account=None):
         return _json_response({"error": "stale request"}, 401)
 
     event_id = sha256(raw)
-    if frappe.db.exists("Zoom Webhook Event", {"event_id": event_id}):
+    if frappe.db.exists("Meeting Webhook Event", {"event_id": event_id}):
         return _json_response({"status": "duplicate"})
 
     event = frappe.get_doc(
         {
-            "doctype": "Zoom Webhook Event",
+            "doctype": "Meeting Webhook Event",
             "event_id": event_id,
             "event_type": body.get("event"),
             "zoom_account": account,
@@ -77,10 +77,10 @@ def receive(account=None):
 
 # ---------------------------------------------------------------------------
 def process_event(event):
-    status, attempts = frappe.db.get_value("Zoom Webhook Event", event, ["status", "attempts"]) or (None, 0)
+    status, attempts = frappe.db.get_value("Meeting Webhook Event", event, ["status", "attempts"]) or (None, 0)
     if status in ("Processed", "Ignored", None):
         return
-    ev = frappe.get_doc("Zoom Webhook Event", event)
+    ev = frappe.get_doc("Meeting Webhook Event", event)
     attempts = cint(attempts) + 1
     try:
         body = json.loads(ev.payload or "{}")
@@ -91,16 +91,16 @@ def process_event(event):
             obj = (body.get("payload") or {}).get("object") or {}
             handler(ev.zoom_account, obj, body)
             result = "Processed"
-        frappe.db.set_value("Zoom Webhook Event", event,
+        frappe.db.set_value("Meeting Webhook Event", event,
                             {"status": result, "attempts": attempts, "processed_at": now_datetime(), "error": ""})
         frappe.db.commit()
     except ZoomTransientError as e:
         frappe.db.rollback()
-        frappe.db.set_value("Zoom Webhook Event", event, {"status": "Queued", "attempts": attempts, "error": str(e)[:1000]})
+        frappe.db.set_value("Meeting Webhook Event", event, {"status": "Queued", "attempts": attempts, "error": str(e)[:1000]})
         frappe.db.commit()
     except Exception:
         frappe.db.rollback()
-        frappe.db.set_value("Zoom Webhook Event", event,
+        frappe.db.set_value("Meeting Webhook Event", event,
                             {"status": "Failed", "attempts": attempts, "error": traceback.format_exc()[-3000:]})
         frappe.db.commit()
 
@@ -156,15 +156,15 @@ def get_or_create_instance(account, obj, kind=MEETING):
     uuid = obj.get("uuid")
     if not uuid:
         return None
-    name = frappe.db.get_value("Zoom Meeting Instance", {"zoom_uuid": uuid})
+    name = frappe.db.get_value("Meeting Instance", {"zoom_uuid": uuid})
     if name:
         return name
     zoom_id = str(obj.get("id") or "")
     parent = frappe.db.get_value(kind.doctype, {kind.id_field: zoom_id, "event_type": kind.label}, ["name", "host"], as_dict=True) if zoom_id else None
-    host = parent.host if parent else (obj.get("host_id") if frappe.db.exists("Zoom Host", obj.get("host_id") or "") else None)
+    host = parent.host if parent else (obj.get("host_id") if frappe.db.exists("Meeting Host", obj.get("host_id") or "") else None)
     doc = frappe.get_doc(
         {
-            "doctype": "Zoom Meeting Instance",
+            "doctype": "Meeting Instance",
             "event_type": kind.label,
             "zoom_uuid": uuid,
             "zoom_meeting_id": zoom_id,
@@ -192,7 +192,7 @@ def on_started(account, obj, body):
     kind = _kind(body)
     name = get_or_create_instance(account, obj, kind)
     if name and obj.get("start_time"):
-        frappe.db.set_value("Zoom Meeting Instance", name, {"actual_start": from_zoom_time(obj.get("start_time")), "status": "Live"})
+        frappe.db.set_value("Meeting Instance", name, {"actual_start": from_zoom_time(obj.get("start_time")), "status": "Live"})
     _set_parent_status(kind, obj, "started")
 
 
@@ -204,8 +204,8 @@ def on_ended(account, obj, body):
     if not name:
         return
     end = from_zoom_time(obj.get("end_time")) or now_datetime()
-    frappe.db.set_value("Zoom Meeting Instance", name, {"actual_end": end, "status": "Ended"})
-    open_sessions = frappe.get_all("Zoom Participant Session", filters={"meeting_instance": name, "leave_time": ["is", "not set"]}, pluck="name")
+    frappe.db.set_value("Meeting Instance", name, {"actual_end": end, "status": "Ended"})
+    open_sessions = frappe.get_all("Meeting Participant Session", filters={"meeting_instance": name, "leave_time": ["is", "not set"]}, pluck="name")
     for session in open_sessions:
         _close_session(session, end)
     compute_instance_metrics(name)
@@ -224,13 +224,13 @@ def on_participant_joined(account, obj, body):
         return
     join_time = from_zoom_time(p.get("join_time")) or now_datetime()
     key = sha256(f"{name}|{_participant_key(p)}|{join_time}")[:40]
-    if frappe.db.exists("Zoom Participant Session", {"session_key": key}):
+    if frappe.db.exists("Meeting Participant Session", {"session_key": key}):
         return
     email = p.get("email")
-    inst = frappe.db.get_value("Zoom Meeting Instance", name, ["zoom_meeting"], as_dict=True)
+    inst = frappe.db.get_value("Meeting Instance", name, ["zoom_meeting"], as_dict=True)
     frappe.get_doc(
         {
-            "doctype": "Zoom Participant Session",
+            "doctype": "Meeting Participant Session",
             "meeting_instance": name,
             "zoom_meeting": inst.zoom_meeting,
             "zoom_account": account,
@@ -249,9 +249,9 @@ def on_participant_joined(account, obj, body):
 
 
 def _close_session(session, leave_time):
-    join = frappe.db.get_value("Zoom Participant Session", session, "join_time")
+    join = frappe.db.get_value("Meeting Participant Session", session, "join_time")
     duration = max(int((leave_time - join).total_seconds()), 0) if join else 0
-    frappe.db.set_value("Zoom Participant Session", session, {"leave_time": leave_time, "duration_sec": duration})
+    frappe.db.set_value("Meeting Participant Session", session, {"leave_time": leave_time, "duration_sec": duration})
 
 
 def on_participant_left(account, obj, body):
@@ -266,7 +266,7 @@ def on_participant_left(account, obj, body):
         filters["participant_uuid"] = puuid
     else:
         filters["display_name"] = p.get("user_name")
-    open_session = frappe.get_all("Zoom Participant Session", filters=filters, order_by="join_time desc", limit=1, pluck="name")
+    open_session = frappe.get_all("Meeting Participant Session", filters=filters, order_by="join_time desc", limit=1, pluck="name")
     if open_session:
         _close_session(open_session[0], leave_time)
 
@@ -280,7 +280,7 @@ def on_recording_completed(account, obj, body):
 def on_registration(account, obj, body):
     from zoomops.webinars import sync_registrants
 
-    name = frappe.db.get_value("Zoom Meeting", {"zoom_meeting_id": str(obj.get("id") or ""), "event_type": "Webinar"})
+    name = frappe.db.get_value("Online Meeting", {"zoom_meeting_id": str(obj.get("id") or ""), "event_type": "Webinar"})
     if name:
         sync_registrants(name, _client(account))
 

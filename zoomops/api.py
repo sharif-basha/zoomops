@@ -11,7 +11,7 @@ from zoomops.exceptions import ZoomError
 from zoomops.meetings import DELETED_STATES, LOCKED_STATES, enqueue_push, kind_of
 from zoomops.zoom_client import ZoomClient
 
-EVENT_DOCTYPES = ("Zoom Meeting",)
+EVENT_DOCTYPES = ("Online Meeting",)
 
 
 def _throw_zoom(e):
@@ -32,43 +32,43 @@ def _event_doc(doctype, name, ptype="write"):
 def test_connection(account):
     from zoomops.sync import sync_hosts
 
-    frappe.get_doc("Zoom Account", account).check_permission("write")
+    frappe.get_doc("Meeting Account", account).check_permission("write")
     invalidate_token(account)
     try:
         client = ZoomClient(account, origin="Desk")
         hosts = sync_hosts(client, account)
     except ZoomError as e:
-        write_audit("Account Connection Failed", "Zoom Account", account, account, after={"error": str(e)})
+        write_audit("Account Connection Failed", "Meeting Account", account, account, after={"error": str(e)})
         _throw_zoom(e)
     warnings = []
-    licensed_host = frappe.db.get_value("Zoom Host", {"zoom_account": account, "user_type": "Licensed"}, "name") or (hosts[0] if hosts else None)
+    licensed_host = frappe.db.get_value("Meeting Host", {"zoom_account": account, "user_type": "Licensed"}, "name") or (hosts[0] if hosts else None)
     if licensed_host:
         try:
             client.get(f"/users/{licensed_host}/meetings", params={"page_size": 1, "type": "upcoming"})
         except ZoomError as e:
             warnings.append(_("Listing meetings failed, so existing meetings cannot be imported: {0}").format(str(e)))
-    write_audit("Account Connection Tested", "Zoom Account", account, account, after={"hosts": len(hosts), "warnings": warnings})
-    licensed = frappe.db.get_value("Zoom Account", account, "licensed_hosts")
+    write_audit("Account Connection Tested", "Meeting Account", account, account, after={"hosts": len(hosts), "warnings": warnings})
+    licensed = frappe.db.get_value("Meeting Account", account, "licensed_hosts")
     frappe.db.commit()
     return {"hosts": len(hosts), "licensed_hosts": licensed, "warnings": warnings}
 
 
 @frappe.whitelist()
 def sync_account_now(account):
-    frappe.get_doc("Zoom Account", account).check_permission("write")
+    frappe.get_doc("Meeting Account", account).check_permission("write")
     frappe.enqueue("zoomops.sync.sync_account", queue="long", timeout=1500, account=account,
                    job_id=f"zoomops-sync-{account}", deduplicate=True)
-    write_audit("Manual Sync Requested", "Zoom Account", account, account)
+    write_audit("Manual Sync Requested", "Meeting Account", account, account)
     return True
 
 
 @frappe.whitelist()
 def import_history_now(account, days=90):
-    frappe.get_doc("Zoom Account", account).check_permission("write")
+    frappe.get_doc("Meeting Account", account).check_permission("write")
     days = min(max(cint(days) or 90, 1), 180)
     frappe.enqueue("zoomops.sync.import_history", queue="long", timeout=7200, account=account, days=days,
                    job_id=f"zoomops-history-{account}", deduplicate=True)
-    write_audit("Past Meetings Import Requested", "Zoom Account", account, account, after={"days": days})
+    write_audit("Past Meetings Import Requested", "Meeting Account", account, account, after={"days": days})
     return days
 
 
@@ -76,24 +76,24 @@ def import_history_now(account, days=90):
 def import_recordings_now(account, days=90):
     from zoomops.recordings import MAX_DAYS
 
-    frappe.get_doc("Zoom Account", account).check_permission("write")
+    frappe.get_doc("Meeting Account", account).check_permission("write")
     days = min(max(cint(days) or 90, 1), MAX_DAYS)
     frappe.enqueue("zoomops.recordings.import_recordings", queue="long", timeout=7200, account=account, days=days,
                    job_id=f"zoomops-recordings-{account}", deduplicate=True)
-    write_audit("Recordings Import Requested", "Zoom Account", account, account, after={"days": days})
+    write_audit("Recordings Import Requested", "Meeting Account", account, account, after={"days": days})
     return days
 
 
 @frappe.whitelist()
 def backfill_account_now(account, days=7):
-    frappe.get_doc("Zoom Account", account).check_permission("write")
+    frappe.get_doc("Meeting Account", account).check_permission("write")
     frappe.enqueue("zoomops.sync.backfill_past_instances", queue="long", timeout=3000, account=account, days=cint(days) or 7)
     return True
 
 
 # ---------------------------------------------------------------- meetings & webinars
 @frappe.whitelist()
-def sync_meeting_now(meeting, doctype="Zoom Meeting"):
+def sync_meeting_now(meeting, doctype="Online Meeting"):
     doc = _event_doc(doctype, meeting)
     if doc.sync_status in ("Failed", "Synced"):
         frappe.db.set_value(doctype, meeting, {"sync_status": "Pending", "sync_error": ""}, update_modified=False)
@@ -107,7 +107,7 @@ def check_in_zoom(meeting):
     from zoomops.exceptions import ZoomAPIError
     from zoomops.meetings import resolve_missing, upsert_from_remote
 
-    doc = _event_doc("Zoom Meeting", meeting, "read")
+    doc = _event_doc("Online Meeting", meeting, "read")
     kind = kind_of(doc)
     if not doc.zoom_meeting_id:
         frappe.throw(_("This has not been created in Zoom yet."))
@@ -130,7 +130,7 @@ def check_in_zoom(meeting):
 
 
 @frappe.whitelist()
-def cancel_meeting(meeting, doctype="Zoom Meeting"):
+def cancel_meeting(meeting, doctype="Online Meeting"):
     doc = _event_doc(doctype, meeting)
     if doc.sync_status in DELETED_STATES:
         frappe.throw(_("This is already cancelled."))
@@ -143,7 +143,7 @@ def cancel_meeting(meeting, doctype="Zoom Meeting"):
 
 
 @frappe.whitelist()
-def get_start_url(meeting, doctype="Zoom Meeting"):
+def get_start_url(meeting, doctype="Online Meeting"):
     doc = _event_doc(doctype, meeting)
     kind = kind_of(doc)
     zoom_id = doc.get(kind.id_field)
@@ -159,7 +159,7 @@ def get_start_url(meeting, doctype="Zoom Meeting"):
 
 @frappe.whitelist()
 def get_invitation(meeting):
-    doc = _event_doc("Zoom Meeting", meeting, "read")
+    doc = _event_doc("Online Meeting", meeting, "read")
     if not doc.zoom_meeting_id:
         frappe.throw(_("This meeting has not been created in Zoom yet."))
     if doc.event_type == "Webinar":
@@ -178,14 +178,14 @@ def get_availability(start_time, duration=60, exclude=None, kind="meeting"):
 
     start = get_datetime(start_time)
     end = add_to_date(start, minutes=cint(duration) or 60)
-    exclude_doctype = "Zoom Meeting"
-    accounts = frappe.get_list("Zoom Account", filters={"enabled": 1}, pluck="name", order_by="name asc")
+    exclude_doctype = "Online Meeting"
+    accounts = frappe.get_list("Meeting Account", filters={"enabled": 1}, pluck="name", order_by="name asc")
     result = []
     for account in accounts:
         filters = {"zoom_account": account, "user_type": "Licensed"}
         if kind == "webinar":
             filters["webinar_licence"] = 1
-        hosts = frappe.get_all("Zoom Host", filters=filters, fields=["name", "display_name", "email"])
+        hosts = frappe.get_all("Meeting Host", filters=filters, fields=["name", "display_name", "email"])
         for h in hosts:
             clash = find_host_clash(h.name, start, end, exclude_doctype, exclude or "")
             result.append(
@@ -206,7 +206,7 @@ def parse_panelists(text=None, file_url=None):
     """Read a pasted list or an uploaded CSV / Excel file into panelist rows (nothing is saved)."""
     from zoomops.webinars import read_panelist_source
 
-    if not frappe.has_permission("Zoom Meeting", "write"):
+    if not frappe.has_permission("Online Meeting", "write"):
         frappe.throw(_("Not permitted"), frappe.PermissionError)
     panelists, errors = read_panelist_source(text, file_url)
     if not panelists and not errors:
@@ -219,7 +219,7 @@ def get_panelist_invitations(webinar):
     """All panelists' full invitations as one text block, for copying."""
     from zoomops.webinars import panelist_invitation
 
-    doc = _event_doc("Zoom Meeting", webinar, "read")
+    doc = _event_doc("Online Meeting", webinar, "read")
     rows = [r for r in doc.panelists if r.join_url]
     if not rows:
         frappe.throw(_("No panelist links yet. Save the webinar and wait until it is synced with Zoom."))
@@ -231,7 +231,7 @@ def get_panelist_invitations(webinar):
 def sync_webinar_registrants(webinar):
     from zoomops.webinars import sync_registrants
 
-    doc = _event_doc("Zoom Meeting", webinar, "read")
+    doc = _event_doc("Online Meeting", webinar, "read")
     try:
         count = sync_registrants(webinar, ZoomClient(doc.zoom_account, origin="Desk"))
     except ZoomError as e:
@@ -266,9 +266,9 @@ def add_registrant(webinar, email, first_name, last_name=None):
 def resolve_conflict(conflict, resolution):
     from zoomops.meetings import resolve_conflict as _resolve
 
-    c = frappe.get_doc("Zoom Sync Conflict", conflict)
+    c = frappe.get_doc("Meeting Sync Conflict", conflict)
     c.check_permission("write")
-    frappe.get_doc("Zoom Meeting", c.zoom_meeting).check_permission("write")
+    frappe.get_doc("Online Meeting", c.zoom_meeting).check_permission("write")
     try:
         return _resolve(conflict, resolution)
     except ZoomError as e:
@@ -280,7 +280,7 @@ def resolve_conflict(conflict, resolution):
 def get_meeting_insights(instance):
     from zoomops.analytics import meeting_insights
 
-    frappe.get_doc("Zoom Meeting Instance", instance).check_permission("read")
+    frappe.get_doc("Meeting Instance", instance).check_permission("read")
     return meeting_insights(instance)
 
 
@@ -288,9 +288,9 @@ def get_meeting_insights(instance):
 def refinalize_instance(instance):
     from zoomops.analytics import finalize_instance
 
-    doc = frappe.get_doc("Zoom Meeting Instance", instance)
+    doc = frappe.get_doc("Meeting Instance", instance)
     doc.check_permission("write")
-    frappe.db.set_value("Zoom Meeting Instance", instance, {"status": "Ended", "finalize_attempts": 0})
+    frappe.db.set_value("Meeting Instance", instance, {"status": "Ended", "finalize_attempts": 0})
     frappe.enqueue(finalize_instance, queue="long", instance_name=instance)
     return True
 
@@ -298,8 +298,8 @@ def refinalize_instance(instance):
 # ---------------------------------------------------------------- webhook events
 @frappe.whitelist()
 def retry_webhook_event(event):
-    doc = frappe.get_doc("Zoom Webhook Event", event)
+    doc = frappe.get_doc("Meeting Webhook Event", event)
     doc.check_permission("write")
-    frappe.db.set_value("Zoom Webhook Event", event, "status", "Queued")
+    frappe.db.set_value("Meeting Webhook Event", event, "status", "Queued")
     frappe.enqueue("zoomops.webhooks.process_event", queue="short", event=event)
     return True

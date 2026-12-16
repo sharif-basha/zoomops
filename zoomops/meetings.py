@@ -1,6 +1,6 @@
 """Meeting and webinar lifecycle: push to Zoom, apply changes from Zoom, three-way conflict handling.
 
-Meetings and webinars live in one DocType (Zoom Meeting) and are told apart by its
+Meetings and webinars live in one DocType (Online Meeting) and are told apart by its
 `event_type` field. A `Kind` describes what differs between them in Zoom's API
 (API path, type codes, settings).
 """
@@ -55,7 +55,7 @@ class Kind:
 
 MEETING = Kind(
     key="meeting",
-    doctype="Zoom Meeting",
+    doctype="Online Meeting",
     label="Meeting",
     api="meetings",
     id_field="zoom_meeting_id",
@@ -70,7 +70,7 @@ MEETING = Kind(
 )
 WEBINAR = Kind(
     key="webinar",
-    doctype="Zoom Meeting",
+    doctype="Online Meeting",
     label="Webinar",
     api="webinars",
     id_field="zoom_meeting_id",
@@ -227,7 +227,7 @@ USER_TYPES = {1: "Basic", 2: "Licensed", 4: "Unassigned", 99: "None"}
 
 
 def upsert_host(account, user):
-    """Create or update a Zoom Host from a Zoom user object."""
+    """Create or update a Meeting Host from a Zoom user object."""
     zoom_user_id = user.get("id")
     if not zoom_user_id:
         return None
@@ -244,8 +244,8 @@ def upsert_host(account, user):
         "status": user.get("status"),
         "last_synced_at": now_datetime(),
     }
-    if frappe.db.exists("Zoom Host", zoom_user_id):
-        doc = frappe.get_doc("Zoom Host", zoom_user_id)
+    if frappe.db.exists("Meeting Host", zoom_user_id):
+        doc = frappe.get_doc("Meeting Host", zoom_user_id)
         compare = {k: v for k, v in values.items() if k != "last_synced_at"}
         new_user = None if doc.frappe_user else user_for_email(email)
         if any(str(doc.get(k) or "") != str(v or "") for k, v in compare.items()) or new_user:
@@ -254,9 +254,9 @@ def upsert_host(account, user):
                 doc.frappe_user = new_user
             doc.save(ignore_permissions=True)
         else:
-            frappe.db.set_value("Zoom Host", zoom_user_id, "last_synced_at", values["last_synced_at"], update_modified=False)
+            frappe.db.set_value("Meeting Host", zoom_user_id, "last_synced_at", values["last_synced_at"], update_modified=False)
     else:
-        doc = frappe.get_doc({"doctype": "Zoom Host", "zoom_user_id": zoom_user_id, "frappe_user": user_for_email(email), **values})
+        doc = frappe.get_doc({"doctype": "Meeting Host", "zoom_user_id": zoom_user_id, "frappe_user": user_for_email(email), **values})
         doc.insert(ignore_permissions=True)
     return doc.name
 
@@ -264,7 +264,7 @@ def upsert_host(account, user):
 def ensure_host(account, host_id, client=None, email=None):
     if not host_id:
         return None
-    if frappe.db.exists("Zoom Host", host_id):
+    if frappe.db.exists("Meeting Host", host_id):
         return host_id
     user = None
     if client:
@@ -347,7 +347,7 @@ def _after_remote_write(doc, client, pushing):
 # ---------------------------------------------------------------------------
 # Outbound: Desk -> Zoom
 # ---------------------------------------------------------------------------
-def enqueue_push(name, action="sync", doctype="Zoom Meeting"):
+def enqueue_push(name, action="sync", doctype="Online Meeting"):
     frappe.enqueue(
         "zoomops.meetings.push_record",
         queue="short",
@@ -361,7 +361,7 @@ def enqueue_push(name, action="sync", doctype="Zoom Meeting"):
 
 def push_meeting(meeting, action="sync"):
     """Kept for jobs queued by version 0.1.0."""
-    push_record("Zoom Meeting", meeting, action)
+    push_record("Online Meeting", meeting, action)
 
 
 def push_record(doctype, name, action="sync"):
@@ -417,7 +417,7 @@ def _push(doctype, name, action):
             return
 
         if not zoom_id:
-            host_id = frappe.db.get_value("Zoom Host", doc.host, "zoom_user_id")
+            host_id = frappe.db.get_value("Meeting Host", doc.host, "zoom_user_id")
             payload = to_payload(local_canonical(doc))
             passcode = doc.get_password("passcode", raise_exception=False)
             if passcode:
@@ -471,10 +471,10 @@ def _push(doctype, name, action):
 
 def create_conflict(doc, base, local_flat, remote_flat, fields):
     kind = kind_of(doc)
-    if not frappe.db.exists("Zoom Sync Conflict", {kind.link_field: doc.name, "status": "Open"}):
+    if not frappe.db.exists("Meeting Sync Conflict", {kind.link_field: doc.name, "status": "Open"}):
         frappe.get_doc(
             {
-                "doctype": "Zoom Sync Conflict",
+                "doctype": "Meeting Sync Conflict",
                 kind.link_field: doc.name,
                 "zoom_account": doc.zoom_account,
                 "status": "Open",
@@ -495,7 +495,7 @@ def create_conflict(doc, base, local_flat, remote_flat, fields):
 
 
 def notify_account_admins(account, subject, doctype, name):
-    users = frappe.get_all("Zoom Account Admin", filters={"parent": account, "parenttype": "Zoom Account"}, pluck="user")
+    users = frappe.get_all("Meeting Account Admin", filters={"parent": account, "parenttype": "Meeting Account"}, pluck="user")
     for user in set(users):
         try:
             frappe.get_doc(
@@ -672,10 +672,10 @@ def mark_deleted_remotely(zoom_id, origin="Webhook", kind="meeting"):
 # Conflict resolution
 # ---------------------------------------------------------------------------
 def resolve_conflict(conflict_name, resolution):
-    conflict = frappe.get_doc("Zoom Sync Conflict", conflict_name)
+    conflict = frappe.get_doc("Meeting Sync Conflict", conflict_name)
     if conflict.status != "Open":
         frappe.throw(_("This conflict is already resolved."))
-    doc = frappe.get_doc("Zoom Meeting", conflict.zoom_meeting)
+    doc = frappe.get_doc("Online Meeting", conflict.zoom_meeting)
     kind = kind_of(doc)
     client = ZoomClient(doc.zoom_account, origin="Desk")
     remote = client.get(f"/{kind.api}/{doc.get(kind.id_field)}")

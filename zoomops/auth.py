@@ -37,7 +37,7 @@ def get_access_token(account, force=False):
         expires_in = int(data.get("expires_in") or 3600)
         cache.set_value(_token_key(account), data["access_token"], expires_in_sec=max(expires_in - 300, 60))
         frappe.db.set_value(
-            "Zoom Account",
+            "Meeting Account",
             account,
             {
                 "auth_status": "Active",
@@ -56,7 +56,7 @@ def get_access_token(account, force=False):
 
 
 def fetch_s2s_token(account):
-    acc = frappe.get_doc("Zoom Account", account)
+    acc = frappe.get_doc("Meeting Account", account)
     if not acc.enabled:
         raise ZoomAuthError(f"Zoom account {account} is disabled")
     secret = acc.get_password("client_secret", raise_exception=False)
@@ -83,7 +83,7 @@ def fetch_s2s_token(account):
         reason = body.get("reason") or body.get("error_description") or body.get("error") or resp.text[:300]
         message = f"Zoom rejected the credentials for {account}: {reason}"
         frappe.db.set_value(
-            "Zoom Account",
+            "Meeting Account",
             account,
             {"auth_status": "Reauthorization Required", "last_error": message},
             update_modified=False,

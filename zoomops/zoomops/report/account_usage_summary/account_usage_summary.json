@@ -15,7 +15,7 @@
  "name": "Account Usage Summary",
  "owner": "Administrator",
  "prepared_report": 0,
- "ref_doctype": "Zoom Usage Daily",
+ "ref_doctype": "Meeting Usage Daily",
  "report_name": "Account Usage Summary",
  "report_type": "Script Report",
  "roles": [

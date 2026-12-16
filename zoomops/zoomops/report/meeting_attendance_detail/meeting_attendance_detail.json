@@ -15,7 +15,7 @@
  "name": "Meeting Attendance Detail",
  "owner": "Administrator",
  "prepared_report": 0,
- "ref_doctype": "Zoom Participant Session",
+ "ref_doctype": "Meeting Participant Session",
  "report_name": "Meeting Attendance Detail",
  "report_type": "Script Report",
  "roles": [

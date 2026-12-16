@@ -1,7 +1,7 @@
 {
  "actions": [],
  "allow_rename": 0,
- "creation": "2026-12-10 14:00:00.000000",
+ "creation": "2026-12-16 18:00:00.000000",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
@@ -122,7 +122,7 @@
   },
   {
    "default": "0",
-   "description": "Off: Zoom API Log keeps every change and every error, but not successful reads (the 15-minute sync makes many). Turn on briefly when troubleshooting.",
+   "description": "Off: Meeting API Log keeps every change and every error, but not successful reads (the 15-minute sync makes many). Turn on briefly when troubleshooting.",
    "fieldname": "log_read_calls",
    "fieldtype": "Check",
    "idx": 13,
@@ -219,7 +219,7 @@
   },
   {
    "default": "0",
-   "description": "0 = keep forever. Older copies are deleted from the storage folder nightly (the Zoom Recording record and Zoom's own copy stay). Minimum 1 month.",
+   "description": "0 = keep forever. Older copies are deleted from the storage folder nightly (the Meeting Recording record and Zoom's own copy stay). Minimum 1 month.",
    "fieldname": "archive_retention_months",
    "fieldtype": "Int",
    "idx": 27,
@@ -282,7 +282,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-10 14:00:00.000000",
+ "modified": "2026-12-16 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "ZoomOps",
  "name": "ZoomOps Settings",

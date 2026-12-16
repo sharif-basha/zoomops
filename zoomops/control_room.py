@@ -53,18 +53,18 @@ def get_control_room(zoom_account=None, event_type=None, host=None, from_date=No
         base.append(["host", "=", host])
     meeting_filters = base + ([["event_type", "=", event_type]] if event_type else [])
 
-    hosts = {h.name: h.display_name or h.email for h in frappe.get_all("Zoom Host", fields=["name", "display_name", "email"])}
+    hosts = {h.name: h.display_name or h.email for h in frappe.get_all("Meeting Host", fields=["name", "display_name", "email"])}
 
     m_fields = ["name", "event_type", "topic", "zoom_account", "host", "meeting_type", "start_time", "end_time",
                 "duration", "sync_status", "zoom_status", "join_url", "registrants_total", "source"]
     meetings = frappe.get_list(
-        "Zoom Meeting",
+        "Online Meeting",
         filters=meeting_filters + [["start_time", ">=", window_start], ["start_time", "<", window_end]],
         fields=m_fields, limit_page_length=0,
     )
     # sessions Zoom reports as running, even if scheduled outside the window
     meetings += frappe.get_list(
-        "Zoom Meeting", filters=meeting_filters + [["zoom_status", "=", "started"], ["start_time", "<", window_start]],
+        "Online Meeting", filters=meeting_filters + [["zoom_status", "=", "started"], ["start_time", "<", window_start]],
         fields=m_fields, limit_page_length=0,
     )
     m_by_name = {m.name: m for m in meetings}
@@ -75,15 +75,15 @@ def get_control_room(zoom_account=None, event_type=None, host=None, from_date=No
                 "avg_attendance_minutes", "late_joiners", "start_delay_minutes", "registrants_approved",
                 "registrants_attended"]
     instances = frappe.get_list(
-        "Zoom Meeting Instance",
+        "Meeting Instance",
         filters=inst_filters + [["actual_start", ">=", window_start], ["actual_start", "<", window_end]],
         fields=i_fields, limit_page_length=0,
     )
-    instances += frappe.get_list("Zoom Meeting Instance", filters=inst_filters + [["status", "=", "Live"],
+    instances += frappe.get_list("Meeting Instance", filters=inst_filters + [["status", "=", "Live"],
                                  ["actual_start", "<", window_start]], fields=i_fields, limit_page_length=0)
     missing = list({i.zoom_meeting for i in instances if i.zoom_meeting and i.zoom_meeting not in m_by_name})
     if missing:
-        for m in frappe.get_list("Zoom Meeting", filters=[["name", "in", missing]], fields=m_fields, limit_page_length=0):
+        for m in frappe.get_list("Online Meeting", filters=[["name", "in", missing]], fields=m_fields, limit_page_length=0):
             m_by_name[m.name] = m
 
     # ---------------------------------------------------------------- run sheet rows
@@ -172,7 +172,7 @@ def get_control_room(zoom_account=None, event_type=None, host=None, from_date=No
         p_start = min(period_start, today_start)
         for chunk in _chunks(list(run_ids), 500):
             sessions += frappe.get_list(
-                "Zoom Participant Session",
+                "Meeting Participant Session",
                 filters=[["meeting_instance", "in", chunk], ["join_time", ">=", p_start]],
                 fields=["name", "meeting_instance", "display_name", "user_email", "registrant_id",
                         "participant_user_id", "join_time", "leave_time", "duration_sec", "internal_user"],
@@ -202,7 +202,7 @@ def get_control_room(zoom_account=None, event_type=None, host=None, from_date=No
     # ---------------------------------------------------------------- accounts right now
     acc_filters = [["zoom_account", "=", zoom_account]] if zoom_account else []
     accounts = {}
-    for a in frappe.get_list("Zoom Account", filters=([["name", "=", zoom_account]] if zoom_account else []) + [["enabled", "=", 1]],
+    for a in frappe.get_list("Meeting Account", filters=([["name", "=", zoom_account]] if zoom_account else []) + [["enabled", "=", 1]],
                              fields=["name", "color", "auth_status"], order_by="name asc"):
         accounts[a.name] = frappe._dict(account=a.name, color=a.color or "#2D8CFF", auth=a.auth_status, busy=0,
                                         today=0, next_start=None, next_topic=None, next7=0, problems=0, pending=0)
@@ -220,7 +220,7 @@ def get_control_room(zoom_account=None, event_type=None, host=None, from_date=No
                 a.next_start, a.next_topic = start, m.topic
             if start < now + timedelta(days=7):
                 a.next7 += 1
-    for row in frappe.get_list("Zoom Meeting", filters=acc_filters + [["sync_status", "in", ["Failed", "Conflict", "Pending"]]],
+    for row in frappe.get_list("Online Meeting", filters=acc_filters + [["sync_status", "in", ["Failed", "Conflict", "Pending"]]],
                                fields=["zoom_account", "sync_status"], limit_page_length=0):
         a = accounts.get(row.zoom_account)
         if a:

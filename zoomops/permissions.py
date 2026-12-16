@@ -1,7 +1,7 @@
 """Record-level access for users who only hold the ZoomOps User role.
 
 Admins, Managers and Auditors see everything their role allows; Managers can be
-narrowed further with standard User Permissions on Zoom Account.
+narrowed further with standard User Permissions on Meeting Account.
 """
 import frappe
 
@@ -17,13 +17,13 @@ def _is_restricted(user):
 
 
 def _admin_accounts_sql(u):
-    return f"(select parent from `tabZoom Account Admin` where user = {u} and parenttype = 'Zoom Account')"
+    return f"(select parent from `tabMeeting Account Admin` where user = {u} and parenttype = 'Meeting Account')"
 
 
 def _meeting_names_sql(u):
-    return f"""(select m.name from `tabZoom Meeting` m
+    return f"""(select m.name from `tabOnline Meeting` m
         where m.owner = {u}
-           or m.host in (select h.name from `tabZoom Host` h where h.frappe_user = {u})
+           or m.host in (select h.name from `tabMeeting Host` h where h.frappe_user = {u})
            or m.zoom_account in {_admin_accounts_sql(u)})"""
 
 
@@ -32,7 +32,7 @@ def registrant_query(user=None, **kwargs):
     if not _is_restricted(user):
         return ""
     u = frappe.db.escape(user)
-    return f"(`tabZoom Webinar Registrant`.zoom_webinar in {_meeting_names_sql(u)})"
+    return f"(`tabWebinar Registrant`.zoom_webinar in {_meeting_names_sql(u)})"
 
 
 def meeting_query(user=None, **kwargs):
@@ -40,9 +40,9 @@ def meeting_query(user=None, **kwargs):
     if not _is_restricted(user):
         return ""
     u = frappe.db.escape(user)
-    return f"""(`tabZoom Meeting`.owner = {u}
-        or `tabZoom Meeting`.host in (select h.name from `tabZoom Host` h where h.frappe_user = {u})
-        or `tabZoom Meeting`.zoom_account in {_admin_accounts_sql(u)})"""
+    return f"""(`tabOnline Meeting`.owner = {u}
+        or `tabOnline Meeting`.host in (select h.name from `tabMeeting Host` h where h.frappe_user = {u})
+        or `tabOnline Meeting`.zoom_account in {_admin_accounts_sql(u)})"""
 
 
 def instance_query(user=None, **kwargs):
@@ -50,8 +50,8 @@ def instance_query(user=None, **kwargs):
     if not _is_restricted(user):
         return ""
     u = frappe.db.escape(user)
-    return f"""(`tabZoom Meeting Instance`.zoom_meeting in {_meeting_names_sql(u)}
-        or `tabZoom Meeting Instance`.zoom_account in {_admin_accounts_sql(u)})"""
+    return f"""(`tabMeeting Instance`.zoom_meeting in {_meeting_names_sql(u)}
+        or `tabMeeting Instance`.zoom_account in {_admin_accounts_sql(u)})"""
 
 
 def session_query(user=None, **kwargs):
@@ -59,9 +59,9 @@ def session_query(user=None, **kwargs):
     if not _is_restricted(user):
         return ""
     u = frappe.db.escape(user)
-    return f"""(`tabZoom Participant Session`.frappe_user = {u}
-        or `tabZoom Participant Session`.zoom_meeting in {_meeting_names_sql(u)}
-        or `tabZoom Participant Session`.zoom_account in {_admin_accounts_sql(u)})"""
+    return f"""(`tabMeeting Participant Session`.frappe_user = {u}
+        or `tabMeeting Participant Session`.zoom_meeting in {_meeting_names_sql(u)}
+        or `tabMeeting Participant Session`.zoom_account in {_admin_accounts_sql(u)})"""
 
 
 def recording_query(user=None, **kwargs):
@@ -69,19 +69,19 @@ def recording_query(user=None, **kwargs):
     if not _is_restricted(user):
         return ""
     u = frappe.db.escape(user)
-    return f"""(`tabZoom Recording`.zoom_meeting in {_meeting_names_sql(u)}
-        or `tabZoom Recording`.zoom_account in {_admin_accounts_sql(u)})"""
+    return f"""(`tabMeeting Recording`.zoom_meeting in {_meeting_names_sql(u)}
+        or `tabMeeting Recording`.zoom_account in {_admin_accounts_sql(u)})"""
 
 
 # ---------------------------------------------------------------------------
 def _account_admin(account, user, need_write=False):
-    filters = {"parent": account, "parenttype": "Zoom Account", "user": user}
+    filters = {"parent": account, "parenttype": "Meeting Account", "user": user}
     if need_write:
         filters["can_write_meetings"] = 1
-    return bool(account and frappe.db.exists("Zoom Account Admin", filters))
+    return bool(account and frappe.db.exists("Meeting Account Admin", filters))
 
 
-def _can_access_meeting(meeting_name, user, ptype="read", doctype="Zoom Meeting"):
+def _can_access_meeting(meeting_name, user, ptype="read", doctype="Online Meeting"):
     if not meeting_name:
         return False
     m = frappe.db.get_value(doctype, meeting_name, ["owner", "host", "zoom_account"], as_dict=True)
@@ -89,7 +89,7 @@ def _can_access_meeting(meeting_name, user, ptype="read", doctype="Zoom Meeting"
         return False
     if m.owner == user:
         return True
-    if m.host and frappe.db.get_value("Zoom Host", m.host, "frappe_user") == user:
+    if m.host and frappe.db.get_value("Meeting Host", m.host, "frappe_user") == user:
         return True
     return _account_admin(m.zoom_account, user, need_write=ptype in ("write", "delete", "cancel"))
 
@@ -100,7 +100,7 @@ def meeting_has_permission(doc, ptype=None, user=None, **kwargs):
         return True
     if doc.owner == user:
         return True
-    if doc.host and frappe.db.get_value("Zoom Host", doc.host, "frappe_user") == user:
+    if doc.host and frappe.db.get_value("Meeting Host", doc.host, "frappe_user") == user:
         return True
     return _account_admin(doc.zoom_account, user, need_write=ptype in ("write", "delete", "cancel"))
 

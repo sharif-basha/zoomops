@@ -118,10 +118,10 @@ def queue_pending():
         frappe.db.set_single_value("ZoomOps Settings", "archive_status", f"{now_datetime():%Y-%m-%d %H:%M} Not writing: {e}")
         return
     # downloads that were cut off (worker restarted) go back to Pending after 3 hours
-    for name in frappe.get_all("Zoom Recording", filters={"archive_status": "Downloading",
+    for name in frappe.get_all("Meeting Recording", filters={"archive_status": "Downloading",
                                "modified": ["<", add_to_date(now_datetime(), hours=-3)]}, pluck="name"):
-        frappe.db.set_value("Zoom Recording", name, "archive_status", "Pending")
-    if frappe.db.exists("Zoom Recording", {"archive_status": "Pending", "status": ["!=", "processing"],
+        frappe.db.set_value("Meeting Recording", name, "archive_status", "Pending")
+    if frappe.db.exists("Meeting Recording", {"archive_status": "Pending", "status": ["!=", "processing"],
                                            "archive_attempts": ["<", MAX_ATTEMPTS]}):
         # One batch job at a time, so downloads never crowd out the 15-minute syncs on the long queue
         frappe.enqueue("zoomops.archive.archive_batch", queue="long", timeout=4 * 3600,
@@ -144,7 +144,7 @@ def archive_batch(budget_seconds=BUDGET_SECONDS):
         filters = {"archive_status": "Pending", "status": ["!=", "processing"], "archive_attempts": ["<", MAX_ATTEMPTS]}
         if tried:
             filters["name"] = ["not in", tried]  # each file at most once per batch; failures wait for the next run
-        rows = frappe.get_all("Zoom Recording", filters=filters, pluck="name", order_by="recording_start desc", limit=1)
+        rows = frappe.get_all("Meeting Recording", filters=filters, pluck="name", order_by="recording_start desc", limit=1)
         if not rows:
             return
         tried.append(rows[0])
@@ -152,7 +152,7 @@ def archive_batch(budget_seconds=BUDGET_SECONDS):
 
 
 def archive_recording(name):
-    rec = frappe.get_doc("Zoom Recording", name)
+    rec = frappe.get_doc("Meeting Recording", name)
     if rec.archive_status not in ("Pending", "Failed") or (rec.status or "").lower() == "processing":
         return
     try:
@@ -167,12 +167,12 @@ def archive_recording(name):
         _saved(rec, rel, full)  # already there (e.g. saved by the other server)
         return
     if not rec.download_url:
-        frappe.db.set_value("Zoom Recording", name, {
+        frappe.db.set_value("Meeting Recording", name, {
             "archive_status": "Not Selected",
             "archive_error": _("Zoom offers no download for this file (type {0}).").format(rec.file_type or "?")})
         frappe.db.commit()
         return
-    frappe.db.set_value("Zoom Recording", name, {"archive_status": "Downloading", "archive_error": ""})
+    frappe.db.set_value("Meeting Recording", name, {"archive_status": "Downloading", "archive_error": ""})
     frappe.db.commit()
     os.makedirs(os.path.dirname(full), exist_ok=True)
     tmp = f"{full}.part-{socket.gethostname()}-{uuid.uuid4().hex[:8]}"
@@ -211,7 +211,7 @@ def _download(rec, tmp):
 
 
 def _saved(rec, rel, full):
-    frappe.db.set_value("Zoom Recording", rec.name, {
+    frappe.db.set_value("Meeting Recording", rec.name, {
         "archive_status": "Saved", "archive_path": rel, "archived_at": now_datetime(), "archive_error": "",
         "archive_size_mb": round(os.path.getsize(full) / 1048576, 1),
     })
@@ -220,7 +220,7 @@ def _saved(rec, rel, full):
 
 def _fail(rec, message, count=True):
     attempts = cint(rec.archive_attempts) + (1 if count else 0)
-    frappe.db.set_value("Zoom Recording", rec.name, {
+    frappe.db.set_value("Meeting Recording", rec.name, {
         "archive_status": "Failed" if attempts >= MAX_ATTEMPTS else "Pending",
         "archive_attempts": attempts, "archive_error": message,
     })
@@ -264,30 +264,30 @@ def queue_existing():
     if not cint(s.archive_recordings):
         frappe.throw(_("Turn on Copy Recordings to Storage Folder first."))
     count = 0
-    for r in frappe.get_all("Zoom Recording", filters={"archive_status": ["in", ["", None, "Not Selected", "Failed", "Pending"]]},
+    for r in frappe.get_all("Meeting Recording", filters={"archive_status": ["in", ["", None, "Not Selected", "Failed", "Pending"]]},
                             fields=["name", "file_type", "archive_status", "download_url"]):
         new = "Pending" if (r.download_url and wanted(r.file_type, s)) else "Not Selected"
         if new != (r.archive_status or "") or r.archive_status == "Failed":
-            frappe.db.set_value("Zoom Recording", r.name, {"archive_status": new, "archive_attempts": 0}, update_modified=False)
+            frappe.db.set_value("Meeting Recording", r.name, {"archive_status": new, "archive_attempts": 0}, update_modified=False)
             count += new == "Pending"
     return count
 
 
 @frappe.whitelist()
 def retry(name):
-    doc = frappe.get_doc("Zoom Recording", name)
+    doc = frappe.get_doc("Meeting Recording", name)
     doc.check_permission("write")
-    frappe.db.set_value("Zoom Recording", name, {"archive_status": "Pending", "archive_attempts": 0, "archive_error": ""})
+    frappe.db.set_value("Meeting Recording", name, {"archive_status": "Pending", "archive_attempts": 0, "archive_error": ""})
     frappe.enqueue("zoomops.archive.archive_batch", queue="long", timeout=4 * 3600,
                    job_id="zoomops-archive-batch", deduplicate=True, enqueue_after_commit=True)
 
 
 @frappe.whitelist(methods=["GET"])
 def stream(name, download=0):
-    """Play or download the stored copy, with the same permissions as the Zoom Recording record."""
+    """Play or download the stored copy, with the same permissions as the Meeting Recording record."""
     from werkzeug.utils import send_file
 
-    doc = frappe.get_doc("Zoom Recording", name)
+    doc = frappe.get_doc("Meeting Recording", name)
     doc.check_permission("read")
     if doc.archive_status != "Saved" or not doc.archive_path:
         frappe.throw(_("This recording is not on the storage folder yet."))
@@ -315,7 +315,7 @@ def locations(name):
 
     from frappe.utils import get_url
 
-    doc = frappe.get_doc("Zoom Recording", name)
+    doc = frappe.get_doc("Meeting Recording", name)
     doc.check_permission("read")
     if doc.archive_status != "Saved" or not doc.archive_path:
         return {"saved": False}
@@ -357,7 +357,7 @@ def _log_access(doc, download):
         return
     cache.set_value(key, 1, expires_in_sec=1800)
     request = getattr(frappe.local, "request", None)
-    write_audit(action, "Zoom Recording", doc.name, doc.zoom_account, after={
+    write_audit(action, "Meeting Recording", doc.name, doc.zoom_account, after={
         "topic": doc.topic, "file": doc.archive_path, "file_type": doc.file_type,
         "zoom_meeting": doc.zoom_meeting,
         "user_agent": (request.headers.get("User-Agent") or "")[:200] if request else None,
@@ -376,7 +376,7 @@ def apply_retention():
     except StorageUnavailable:
         return  # NAS not mounted: try again tomorrow, never guess
     cutoff = add_to_date(now_datetime(), months=-months)
-    rows = frappe.get_all("Zoom Recording", filters={"archive_status": "Saved", "recording_start": ["<", cutoff]},
+    rows = frappe.get_all("Meeting Recording", filters={"archive_status": "Saved", "recording_start": ["<", cutoff]},
                           fields=["name", "archive_path", "zoom_account", "topic", "recording_start", "archive_size_mb"],
                           limit=2000)
     removed = 0
@@ -387,10 +387,10 @@ def apply_retention():
                 os.remove(full)
             _prune_empty_dirs(os.path.dirname(full), base)
         except (OSError, StorageUnavailable) as e:
-            frappe.db.set_value("Zoom Recording", r.name, "archive_error", f"Retention delete failed: {e}"[:900])
+            frappe.db.set_value("Meeting Recording", r.name, "archive_error", f"Retention delete failed: {e}"[:900])
             continue
-        frappe.db.set_value("Zoom Recording", r.name, {"archive_status": "Removed", "archive_error": ""})
-        write_audit("Recording Copy Removed (Retention)", "Zoom Recording", r.name, r.zoom_account,
+        frappe.db.set_value("Meeting Recording", r.name, {"archive_status": "Removed", "archive_error": ""})
+        write_audit("Recording Copy Removed (Retention)", "Meeting Recording", r.name, r.zoom_account,
                     before={"file": r.archive_path, "size_mb": r.archive_size_mb, "recorded": str(r.recording_start)},
                     after={"retention_months": months}, origin="Scheduler")
         removed += 1

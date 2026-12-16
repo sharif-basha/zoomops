@@ -1,4 +1,4 @@
-"""Document logic for Zoom Meeting (meetings and webinars)."""
+"""Document logic for Online Meeting (meetings and webinars)."""
 import frappe
 from frappe import _
 from frappe.utils import add_to_date, cint, get_datetime, get_system_timezone, now_datetime
@@ -7,7 +7,7 @@ from zoomops.audit import write_audit
 from zoomops.meetings import DELETED_STATES, LOCKED_STATES, RECURRING_FIXED, enqueue_push, kind_of, local_canonical
 from zoomops.utils import json_loads
 
-EVENT_TABLES = ("Zoom Meeting",)
+EVENT_TABLES = ("Online Meeting",)
 
 
 def _origin():
@@ -73,10 +73,10 @@ class ZoomEventController:
             self.end_time = None
 
     def validate_host(self):
-        host_account = frappe.db.get_value("Zoom Host", self.host, "zoom_account")
+        host_account = frappe.db.get_value("Meeting Host", self.host, "zoom_account")
         if host_account != self.zoom_account:
             frappe.throw(_("Host {0} belongs to Zoom account {1}, not {2}.").format(self.host, host_account, self.zoom_account))
-        if not frappe.db.get_value("Zoom Account", self.zoom_account, "enabled"):
+        if not frappe.db.get_value("Meeting Account", self.zoom_account, "enabled"):
             frappe.throw(_("Zoom account {0} is disabled.").format(self.zoom_account))
 
     def validate_schedule(self):

@@ -523,7 +523,7 @@ def nf(fid, name, ftype, column, ds, excluded, default=None):
 native = [
     nf("NATIVE_FILTER-time", "Period (bottom half)", "filter_time", None, None, now_charts,
        {"extraFormData": {"time_range": "Last week"}, "filterState": {"value": "Last week"}, "ownState": {}}),
-    nf("NATIVE_FILTER-account", "Zoom Account", "filter_select", "zoom_account", RS, []),
+    nf("NATIVE_FILTER-account", "Meeting Account", "filter_select", "zoom_account", RS, []),
     nf("NATIVE_FILTER-type", "Type", "filter_select", "event_type", RS, account_only),
     nf("NATIVE_FILTER-host", "Host", "filter_select", "host_name", RS, account_only),
 ]

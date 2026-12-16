@@ -37,16 +37,16 @@ scheduler_events = {
 # Permissions
 # -----------
 permission_query_conditions = {
-    "Zoom Meeting": "zoomops.permissions.meeting_query",
-    "Zoom Meeting Instance": "zoomops.permissions.instance_query",
-    "Zoom Participant Session": "zoomops.permissions.session_query",
-    "Zoom Recording": "zoomops.permissions.recording_query",
-    "Zoom Webinar Registrant": "zoomops.permissions.registrant_query",
+    "Online Meeting": "zoomops.permissions.meeting_query",
+    "Meeting Instance": "zoomops.permissions.instance_query",
+    "Meeting Participant Session": "zoomops.permissions.session_query",
+    "Meeting Recording": "zoomops.permissions.recording_query",
+    "Webinar Registrant": "zoomops.permissions.registrant_query",
 }
 
 has_permission = {
-    "Zoom Meeting": "zoomops.permissions.meeting_has_permission",
-    "Zoom Meeting Instance": "zoomops.permissions.instance_has_permission",
-    "Zoom Participant Session": "zoomops.permissions.session_has_permission",
-    "Zoom Webinar Registrant": "zoomops.permissions.registrant_has_permission",
+    "Online Meeting": "zoomops.permissions.meeting_has_permission",
+    "Meeting Instance": "zoomops.permissions.instance_has_permission",
+    "Meeting Participant Session": "zoomops.permissions.session_has_permission",
+    "Webinar Registrant": "zoomops.permissions.registrant_has_permission",
 }

@@ -1,5 +1,5 @@
 frappe.pages["zoom-control-room"].on_page_load = function (wrapper) {
-	const page = frappe.ui.make_app_page({ parent: wrapper, title: __("Zoom Control Room"), single_column: true });
+	const page = frappe.ui.make_app_page({ parent: wrapper, title: __("Meetings Control Room"), single_column: true });
 	wrapper.zoomops_control = new ZoomControlRoom(page);
 };
 frappe.pages["zoom-control-room"].on_page_show = function (wrapper) {
@@ -10,17 +10,17 @@ class ZoomControlRoom {
 	constructor(page) {
 		this.page = page;
 		const f = (opts) => page.add_field({ ...opts, change: () => this.refresh() });
-		this.account = f({ fieldname: "zoom_account", label: __("Zoom Account"), fieldtype: "Link", options: "Zoom Account" });
+		this.account = f({ fieldname: "zoom_account", label: __("Meeting Account"), fieldtype: "Link", options: "Meeting Account" });
 		this.type = f({ fieldname: "event_type", label: __("Type"), fieldtype: "Select", options: ["", "Meeting", "Webinar"] });
 		this.host = f({
-			fieldname: "host", label: __("Host"), fieldtype: "Link", options: "Zoom Host",
+			fieldname: "host", label: __("Host"), fieldtype: "Link", options: "Meeting Host",
 			get_query: () => ({ filters: this.account.get_value() ? { zoom_account: this.account.get_value() } : {} }),
 		});
 		this.from = f({ fieldname: "from_date", label: __("Period from"), fieldtype: "Date", default: frappe.datetime.add_days(frappe.datetime.get_today(), -6) });
 		this.to = f({ fieldname: "to_date", label: __("to"), fieldtype: "Date", default: frappe.datetime.get_today() });
 		page.set_primary_action(__("Refresh"), () => this.refresh(), "refresh");
-		page.add_inner_button(__("Calendar"), () => frappe.set_route("List", "Zoom Meeting", "Calendar"));
-		page.add_inner_button(__("New Meeting"), () => frappe.new_doc("Zoom Meeting"));
+		page.add_inner_button(__("Calendar"), () => frappe.set_route("List", "Online Meeting", "Calendar"));
+		page.add_inner_button(__("New Meeting"), () => frappe.new_doc("Online Meeting"));
 		page.add_menu_item(__("Download today's run sheet (CSV)"), () => this.download("today"));
 		page.add_menu_item(__("Download participant log (CSV)"), () => this.download("participant_log"));
 		this.$body = $(`<div class="zcr"></div>`).appendTo(page.main);
@@ -83,7 +83,7 @@ class ZoomControlRoom {
 		if (!d) return;
 		const k = d.kpis;
 		const C = (key, label, render, opts = {}) => ({ key, label, render, ...opts });
-		const topic = (r) => this.link("Zoom Meeting", r.session, r.topic);
+		const topic = (r) => this.link("Online Meeting", r.session, r.topic);
 
 		const html = `
 			<div class="zcr-section">${__("Today and right now")} <span class="text-muted">· ${__("updated")} ${this.time(d.now)} · ${__("refreshes every 30 s")}</span></div>
@@ -150,7 +150,7 @@ class ZoomControlRoom {
 			</div>
 			${this.card(__("Completed sessions: plan vs actual"), this.table([
 				C("s", __("Started"), (r) => this.dt(r.actual_start)), C("t", __("Type"), (r) => this.pill(r.event_type)),
-				C("topic", __("Topic"), (r) => this.link("Zoom Meeting Instance", r.run, r.topic), { wrap: 1 }),
+				C("topic", __("Topic"), (r) => this.link("Meeting Instance", r.run, r.topic), { wrap: 1 }),
 				C("a", __("Account"), (r) => this.esc(r.account)), C("h", __("Host"), (r) => this.esc(r.host)),
 				C("pm", __("Planned min"), (r) => this.num(r.planned_min), { num: 1 }), C("am", __("Actual min"), (r) => this.num(r.actual_min), { num: 1 }),
 				C("ov", __("Overrun"), (r) => this.warn(r.overrun, 10, "zcr-amber"), { num: 1 }),
@@ -167,7 +167,7 @@ class ZoomControlRoom {
 			${this.card(__("Participant log") + (d.participant_total > d.participant_log.length ? ` <span class="text-muted small">(${__("latest {0} of {1}; download for all", [d.participant_log.length, d.participant_total])})</span>` : ""), this.table([
 				C("j", __("Joined"), (r) => this.dt(r.joined)), C("l", __("Left"), (r) => this.time(r.left)),
 				C("n", __("Participant"), (r) => this.esc(r.name)), C("e", __("Email"), (r) => this.esc(r.email)),
-				C("au", __("Audience"), (r) => this.esc(__(r.audience))), C("t", __("Session"), (r) => this.link("Zoom Meeting Instance", r.run, r.topic), { wrap: 1 }),
+				C("au", __("Audience"), (r) => this.esc(__(r.audience))), C("t", __("Session"), (r) => this.link("Meeting Instance", r.run, r.topic), { wrap: 1 }),
 				C("a", __("Account"), (r) => this.esc(r.account)), C("m", __("Minutes"), (r) => this.num(r.minutes), { num: 1 }),
 				C("p", __("% of session"), (r) => this.num(r.pct, "%"), { num: 1 }),
 				C("f", __("Flags"), (r) => [r.late ? __("joined late") : "", r.early ? __("left early") : "", r.in_now ? __("in meeting now") : ""].filter(Boolean).join(", ")),
@@ -228,7 +228,7 @@ class ZoomControlRoom {
 			const sub = [`${a.count} ${__("today")}`, `${a.done} ${__("done")}`, `${a.next7} ${__("next 7 days")}`]
 				.concat(a.problems ? [`<span class="zcr-bad">${a.problems} ${__("sync problems")}</span>`] : []).join(" · ");
 			return `<div class="zl-row">
-				<div><span class="zcr-dot" style="background:${this.esc(a.color)}"></span>${this.link("Zoom Account", a.name)}${warn}<div class="zl-sub">${sub}</div></div>
+				<div><span class="zcr-dot" style="background:${this.esc(a.color)}"></span>${this.link("Meeting Account", a.name)}${warn}<div class="zl-sub">${sub}</div></div>
 				<div class="zl-track">${hours.map((h) => `<span class="zl-grid" style="left:${pct(h * 60)}%"></span>`).join("")}${bars}
 					<span class="zl-now" style="left:${pct(this.now_min())}%"></span></div>
 				<div class="zl-side">${side}</div></div>`;

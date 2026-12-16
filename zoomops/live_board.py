@@ -4,7 +4,7 @@ from datetime import datetime, time, timedelta
 import frappe
 from frappe.utils import cint, get_datetime, getdate, now_datetime
 
-EVENT_DOCTYPE = "Zoom Meeting"
+EVENT_DOCTYPE = "Online Meeting"
 
 
 def _minutes(dt, day_start):
@@ -20,7 +20,7 @@ def get_live_board(date=None):
     is_today = day == now.date()
 
     accounts = frappe.get_list(
-        "Zoom Account",
+        "Meeting Account",
         filters={"enabled": 1},
         fields=["name", "color", "auth_status", "last_sync", "licensed_hosts"],
         order_by="name asc",
@@ -30,11 +30,11 @@ def get_live_board(date=None):
         return {"accounts": [], "totals": {}, "now_min": _minutes(now, day_start), "is_today": is_today, "date": str(day)}
 
     hosts = {h.name: h.display_name or h.email for h in frappe.get_all(
-        "Zoom Host", filters={"zoom_account": ["in", names]}, fields=["name", "display_name", "email"])}
+        "Meeting Host", filters={"zoom_account": ["in", names]}, fields=["name", "display_name", "email"])}
 
     # Runs that are live right now, or that ran on the chosen day
     instances = frappe.get_list(
-        "Zoom Meeting Instance",
+        "Meeting Instance",
         filters=[["zoom_account", "in", names], ["actual_start", "<", day_end]],
         or_filters=[["status", "=", "Live"], ["actual_start", ">=", day_start]],
         fields=["name", "topic", "event_type", "zoom_account", "host", "status", "actual_start", "actual_end",
@@ -45,7 +45,7 @@ def get_live_board(date=None):
     live_counts = {}
     if live_ids:
         for row in frappe.db.sql(
-            """select meeting_instance, count(*) as n from `tabZoom Participant Session`
+            """select meeting_instance, count(*) as n from `tabMeeting Participant Session`
                where meeting_instance in %s and leave_time is null group by meeting_instance""",
             (tuple(live_ids),), as_dict=True,
         ):
@@ -115,7 +115,7 @@ def get_live_board(date=None):
             continue
         start = get_datetime(inst.actual_start)
         events.append({
-            "doctype": "Zoom Meeting Instance",
+            "doctype": "Meeting Instance",
             "name": inst.name,
             "kind": inst.event_type or "Meeting",
             "topic": inst.topic,

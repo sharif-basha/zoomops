@@ -43,13 +43,13 @@ def _merged_seconds(intervals):
 
 
 def compute_instance_metrics(instance_name):
-    inst = frappe.get_doc("Zoom Meeting Instance", instance_name)
-    sessions = frappe.get_all("Zoom Participant Session", filters={"meeting_instance": instance_name}, fields=SESSION_FIELDS)
+    inst = frappe.get_doc("Meeting Instance", instance_name)
+    sessions = frappe.get_all("Meeting Participant Session", filters={"meeting_instance": instance_name}, fields=SESSION_FIELDS)
     if not sessions:
         # no participant detail (e.g. free plan or history import): keep counts Zoom reported, refresh duration only
         if inst.actual_start and inst.actual_end:
             minutes = max((get_datetime(inst.actual_end) - get_datetime(inst.actual_start)).total_seconds() / 60, 0)
-            frappe.db.set_value("Zoom Meeting Instance", instance_name, "duration_min", round(minutes, 1))
+            frappe.db.set_value("Meeting Instance", instance_name, "duration_min", round(minutes, 1))
         return
     by_identity = _intervals(inst, sessions)
 
@@ -78,12 +78,12 @@ def compute_instance_metrics(instance_name):
 
     start_delay = 0
     if inst.zoom_meeting and inst.actual_start:
-        scheduled = frappe.db.get_value("Zoom Meeting", inst.zoom_meeting, ["start_time", "meeting_type"], as_dict=True)
+        scheduled = frappe.db.get_value("Online Meeting", inst.zoom_meeting, ["start_time", "meeting_type"], as_dict=True)
         if scheduled and scheduled.start_time and scheduled.meeting_type == "Scheduled":
             start_delay = (get_datetime(inst.actual_start) - get_datetime(scheduled.start_time)).total_seconds() / 60
 
     frappe.db.set_value(
-        "Zoom Meeting Instance",
+        "Meeting Instance",
         instance_name,
         {
             "participant_count": len(sessions),
@@ -114,7 +114,7 @@ def _fetch_report_participants(client, uuid, event_type="Meeting"):
 
 def finalize_instance(instance_name):
     """Replace webhook-built sessions with Zoom's authoritative participant report."""
-    inst = frappe.get_doc("Zoom Meeting Instance", instance_name)
+    inst = frappe.get_doc("Meeting Instance", instance_name)
     if inst.status == "Finalized":
         return
     attempts = cint(inst.finalize_attempts) + 1
@@ -125,14 +125,14 @@ def finalize_instance(instance_name):
             past = "past_webinars" if inst.event_type == "Webinar" else "past_meetings"
             details = client.get(f"/{past}/{encode_uuid(inst.zoom_uuid)}")
             if details.get("end_time"):
-                frappe.db.set_value("Zoom Meeting Instance", instance_name, "actual_end", from_zoom_time(details["end_time"]))
+                frappe.db.set_value("Meeting Instance", instance_name, "actual_end", from_zoom_time(details["end_time"]))
         except ZoomError:
             pass
 
     rows = _fetch_report_participants(client, inst.zoom_uuid, inst.event_type)
     if rows:
         domains = internal_domains()
-        frappe.db.delete("Zoom Participant Session", {"meeting_instance": instance_name})
+        frappe.db.delete("Meeting Participant Session", {"meeting_instance": instance_name})
         for r in rows:
             join = from_zoom_time(r.get("join_time"))
             leave = from_zoom_time(r.get("leave_time"))
@@ -140,7 +140,7 @@ def finalize_instance(instance_name):
             email = r.get("user_email") or r.get("email")
             frappe.get_doc(
                 {
-                    "doctype": "Zoom Participant Session",
+                    "doctype": "Meeting Participant Session",
                     "meeting_instance": instance_name,
                     "zoom_meeting": inst.zoom_meeting,
                     "zoom_account": inst.zoom_account,
@@ -161,7 +161,7 @@ def finalize_instance(instance_name):
 
     done = bool(rows) or attempts >= 3
     frappe.db.set_value(
-        "Zoom Meeting Instance",
+        "Meeting Instance",
         instance_name,
         {"finalize_attempts": attempts, "status": "Finalized" if done else "Ended"},
     )
@@ -180,25 +180,25 @@ def finalize_instance(instance_name):
 
 def update_registrant_attendance(webinar):
     """Mark which registrants attended (matched by email) across all runs of a webinar."""
-    instances = frappe.get_all("Zoom Meeting Instance", filters={"zoom_meeting": webinar},
+    instances = frappe.get_all("Meeting Instance", filters={"zoom_meeting": webinar},
                                fields=["name", "actual_start", "actual_end"])
     minutes_by_email = defaultdict(float)
     for inst in instances:
-        sessions = frappe.get_all("Zoom Participant Session", filters={"meeting_instance": inst.name}, fields=SESSION_FIELDS)
+        sessions = frappe.get_all("Meeting Participant Session", filters={"meeting_instance": inst.name}, fields=SESSION_FIELDS)
         for intervals in _intervals(inst, sessions).values():
             email = (intervals[0][2].user_email or "").strip().lower()
             if email:
                 minutes_by_email[email] += _merged_seconds(intervals) / 60
-    registrants = frappe.get_all("Zoom Webinar Registrant", filters={"zoom_webinar": webinar}, fields=["name", "email", "status"])
+    registrants = frappe.get_all("Webinar Registrant", filters={"zoom_webinar": webinar}, fields=["name", "email", "status"])
     attended = 0
     for r in registrants:
         minutes = minutes_by_email.get((r.email or "").strip().lower(), 0)
-        frappe.db.set_value("Zoom Webinar Registrant", r.name,
+        frappe.db.set_value("Webinar Registrant", r.name,
                             {"attended": 1 if minutes else 0, "attended_minutes": round(minutes, 1)})
         attended += 1 if minutes else 0
     approved = len([r for r in registrants if r.status == "Approved"])
     for inst in instances:
-        frappe.db.set_value("Zoom Meeting Instance", inst.name,
+        frappe.db.set_value("Meeting Instance", inst.name,
                             {"registrants_approved": approved, "registrants_attended": attended})
 
 
@@ -206,19 +206,19 @@ def rollup_day(day):
     day = getdate(day)
     start = datetime.combine(day, time.min)
     end = start + timedelta(days=1)
-    for account in frappe.get_all("Zoom Account", pluck="name"):
+    for account in frappe.get_all("Meeting Account", pluck="name"):
         instances = frappe.get_all(
-            "Zoom Meeting Instance",
+            "Meeting Instance",
             filters=[["zoom_account", "=", account], ["actual_start", ">=", start], ["actual_start", "<", end]],
             fields=["name", "host", "event_type", "duration_min", "unique_participants", "total_participant_minutes", "avg_attendance_percent"],
         )
         name = f"{account}-{day}"
-        if not instances and not frappe.db.exists("Zoom Usage Daily", name):
+        if not instances and not frappe.db.exists("Meeting Usage Daily", name):
             continue
         identities = set()
         if instances:
             sessions = frappe.get_all(
-                "Zoom Participant Session",
+                "Meeting Participant Session",
                 filters={"meeting_instance": ["in", [i.name for i in instances]]},
                 fields=SESSION_FIELDS,
             )
@@ -236,16 +236,16 @@ def rollup_day(day):
             "active_hosts": len({i.host for i in instances if i.host}),
             "avg_attendance_percent": round(sum(flt(i.avg_attendance_percent) for i in instances) / count, 1) if count else 0,
         }
-        if frappe.db.exists("Zoom Usage Daily", name):
-            frappe.db.set_value("Zoom Usage Daily", name, values)
+        if frappe.db.exists("Meeting Usage Daily", name):
+            frappe.db.set_value("Meeting Usage Daily", name, values)
         else:
-            frappe.get_doc({"doctype": "Zoom Usage Daily", "date": day, "zoom_account": account, **values}).insert(ignore_permissions=True)
+            frappe.get_doc({"doctype": "Meeting Usage Daily", "date": day, "zoom_account": account, **values}).insert(ignore_permissions=True)
     frappe.db.commit()
 
 
 def meeting_insights(instance_name):
-    inst = frappe.get_doc("Zoom Meeting Instance", instance_name)
-    sessions = frappe.get_all("Zoom Participant Session", filters={"meeting_instance": instance_name}, fields=SESSION_FIELDS)
+    inst = frappe.get_doc("Meeting Instance", instance_name)
+    sessions = frappe.get_all("Meeting Participant Session", filters={"meeting_instance": instance_name}, fields=SESSION_FIELDS)
     by_identity = _intervals(inst, sessions)
     duration_min = flt(inst.duration_min)
 

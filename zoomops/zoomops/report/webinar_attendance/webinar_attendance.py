@@ -8,10 +8,10 @@ from frappe.utils import cint, flt, getdate
 def execute(filters=None):
     filters = frappe._dict(filters or {})
     columns = [
-        {"label": _("Run"), "fieldname": "name", "fieldtype": "Link", "options": "Zoom Meeting Instance", "width": 110},
-        {"label": _("Webinar"), "fieldname": "zoom_meeting", "fieldtype": "Link", "options": "Zoom Meeting", "width": 110},
+        {"label": _("Run"), "fieldname": "name", "fieldtype": "Link", "options": "Meeting Instance", "width": 110},
+        {"label": _("Webinar"), "fieldname": "zoom_meeting", "fieldtype": "Link", "options": "Online Meeting", "width": 110},
         {"label": _("Topic"), "fieldname": "topic", "fieldtype": "Data", "width": 220},
-        {"label": _("Account"), "fieldname": "zoom_account", "fieldtype": "Link", "options": "Zoom Account", "width": 130},
+        {"label": _("Account"), "fieldname": "zoom_account", "fieldtype": "Link", "options": "Meeting Account", "width": 130},
         {"label": _("Started"), "fieldname": "actual_start", "fieldtype": "Datetime", "width": 160},
         {"label": _("Duration (min)"), "fieldname": "duration_min", "fieldtype": "Float", "precision": 0, "width": 110},
         {"label": _("Approved Registrants"), "fieldname": "registrants_approved", "fieldtype": "Int", "width": 150},
@@ -31,7 +31,7 @@ def execute(filters=None):
         if filters.get(key):
             conditions.append([key, "=", filters.get(key)])
     rows = frappe.get_list(
-        "Zoom Meeting Instance",
+        "Meeting Instance",
         filters=conditions,
         fields=["name", "zoom_meeting", "topic", "zoom_account", "actual_start", "duration_min",
                 "registrants_approved", "registrants_attended", "unique_participants", "peak_concurrency",

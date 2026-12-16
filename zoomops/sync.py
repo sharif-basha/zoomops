@@ -17,8 +17,8 @@ def sync_hosts(client, account):
         name = upsert_host(account, user)
         if name:
             hosts.append(name)
-    licensed = frappe.db.count("Zoom Host", {"zoom_account": account, "user_type": "Licensed"})
-    frappe.db.set_value("Zoom Account", account, "licensed_hosts", licensed, update_modified=False)
+    licensed = frappe.db.count("Meeting Host", {"zoom_account": account, "user_type": "Licensed"})
+    frappe.db.set_value("Meeting Account", account, "licensed_hosts", licensed, update_modified=False)
     return hosts
 
 
@@ -57,7 +57,7 @@ def _sync_host_events(client, account, host, kind, params, problems):
             problems.append(f"{kind.label}s for {host}: {message}")
         return 0
     if kind is WEBINAR and remote_list:
-        frappe.db.set_value("Zoom Host", host, "webinar_licence", 1, update_modified=False)
+        frappe.db.set_value("Meeting Host", host, "webinar_licence", 1, update_modified=False)
 
     for item in remote_list:
         zoom_id = str(item.get("id"))
@@ -118,7 +118,7 @@ def detect_deleted(client, account, host, kind, seen):
 def sync_account(account):
     from zoomops.webinars import sync_upcoming_registrants
 
-    acc = frappe.get_doc("Zoom Account", account)
+    acc = frappe.get_doc("Meeting Account", account)
     if not acc.enabled:
         return
     client = ZoomClient(account, actor="Administrator", origin="Scheduler")
@@ -144,7 +144,7 @@ def sync_account(account):
         else:
             status = f"OK: {summary}"
         frappe.db.set_value(
-            "Zoom Account",
+            "Meeting Account",
             account,
             {"last_sync": now_datetime(), "last_sync_status": status[:1000], "last_error": (" | ".join(problems[:3]))[:1000]},
             update_modified=False,
@@ -153,7 +153,7 @@ def sync_account(account):
     except ZoomError as e:
         frappe.db.rollback()
         frappe.db.set_value(
-            "Zoom Account",
+            "Meeting Account",
             account,
             {"last_sync": now_datetime(), "last_sync_status": f"Failed: {e}"[:500], "last_error": str(e)[:500]},
             update_modified=False,
@@ -181,7 +181,7 @@ def _backfill_kind(client, account, kind, days):
             continue
         for inst in data.get("meetings") or data.get("webinars") or []:
             uuid = inst.get("uuid")
-            if not uuid or frappe.db.exists("Zoom Meeting Instance", {"zoom_uuid": uuid}):
+            if not uuid or frappe.db.exists("Meeting Instance", {"zoom_uuid": uuid}):
                 continue
             details = {}
             for path in ((f"/past_meetings/{encode_uuid(uuid)}",) if kind is MEETING
@@ -197,7 +197,7 @@ def _backfill_kind(client, account, kind, days):
                 end = add_to_date(start, minutes=cint(details.get("duration")))
             insert_instance(
                 {
-                    "doctype": "Zoom Meeting Instance",
+                    "doctype": "Meeting Instance",
                     "event_type": kind.label,
                     "zoom_uuid": uuid,
                     kind.link_field: r.name,
@@ -216,16 +216,16 @@ def _backfill_kind(client, account, kind, days):
 
 
 def insert_instance(values):
-    """Insert a Zoom Meeting Instance unless another job created the same run first (unique zoom_uuid)."""
-    existing = frappe.db.get_value("Zoom Meeting Instance", {"zoom_uuid": values.get("zoom_uuid")})
+    """Insert a Meeting Instance unless another job created the same run first (unique zoom_uuid)."""
+    existing = frappe.db.get_value("Meeting Instance", {"zoom_uuid": values.get("zoom_uuid")})
     if existing:
         return existing
     try:
-        doc = frappe.get_doc({"doctype": "Zoom Meeting Instance", **values})
+        doc = frappe.get_doc({"doctype": "Meeting Instance", **values})
         doc.insert(ignore_permissions=True)
         return doc.name
     except (frappe.DuplicateEntryError, frappe.UniqueValidationError):
-        return frappe.db.get_value("Zoom Meeting Instance", {"zoom_uuid": values.get("zoom_uuid")})
+        return frappe.db.get_value("Meeting Instance", {"zoom_uuid": values.get("zoom_uuid")})
 
 
 def backfill_past_instances(account, days=None):
@@ -256,11 +256,11 @@ def _windows(days, size=30):
 
 
 def _ensure_parent(client, account, row, host):
-    """Find or create the Zoom Meeting a past run belongs to. Returns its name."""
+    """Find or create the Online Meeting a past run belongs to. Returns its name."""
     zoom_id = str(row.get("id") or "")
     if not zoom_id:
         return None
-    name = frappe.db.get_value("Zoom Meeting", {"zoom_meeting_id": zoom_id, "event_type": "Meeting"})
+    name = frappe.db.get_value("Online Meeting", {"zoom_meeting_id": zoom_id, "event_type": "Meeting"})
     if name:
         return name
     try:  # still exists in Zoom (recurring, or not yet expired): import the full meeting
@@ -270,7 +270,7 @@ def _ensure_parent(client, account, row, host):
         if not (e.not_found or e.status == 400):
             raise
     start = from_zoom_time(row.get("start_time"))
-    doc = frappe.new_doc("Zoom Meeting")
+    doc = frappe.new_doc("Online Meeting")
     doc.update(
         {
             "event_type": "Meeting",
@@ -294,7 +294,7 @@ def _ensure_parent(client, account, row, host):
 
 def _ensure_run(account, row, parent, host):
     uuid = row.get("uuid")
-    if not uuid or frappe.db.exists("Zoom Meeting Instance", {"zoom_uuid": uuid}):
+    if not uuid or frappe.db.exists("Meeting Instance", {"zoom_uuid": uuid}):
         return False
     return bool(insert_instance(
         {
@@ -329,7 +329,7 @@ def _history_from_previous_list(client, account, host, counts):
     """Fallback without the report API: scheduled meetings Zoom still lists as previous."""
     for item in client.paginate(f"/users/{host}/meetings", "meetings", {"type": "previous_meetings"}):
         zoom_id = str(item.get("id"))
-        if frappe.db.exists("Zoom Meeting", {"zoom_meeting_id": zoom_id, "event_type": "Meeting"}):
+        if frappe.db.exists("Online Meeting", {"zoom_meeting_id": zoom_id, "event_type": "Meeting"}):
             continue
         try:
             full = client.get(f"/meetings/{zoom_id}")
@@ -356,7 +356,7 @@ def import_history(account, days=90):
     """Import past meetings (and their runs) for every host of an account, up to 180 days back."""
     days = min(max(cint(days) or 90, 1), 180)
     client = ZoomClient(account, actor="Administrator", origin="Scheduler")
-    before = frappe.db.count("Zoom Meeting", {"zoom_account": account})
+    before = frappe.db.count("Online Meeting", {"zoom_account": account})
     counts = {"runs": 0, "meetings": 0}
     problems = []
     try:
@@ -373,17 +373,17 @@ def import_history(account, days=90):
         # webinars: past webinars are already listed by the regular sync; add their runs
         _backfill_kind(client, account, WEBINAR, days)
         _backfill_kind(client, account, MEETING, days)
-        added = frappe.db.count("Zoom Meeting", {"zoom_account": account}) - before
+        added = frappe.db.count("Online Meeting", {"zoom_account": account}) - before
         status = f"History ({days} days): {added} meetings/webinars added, {counts['runs']} past runs imported"
         if problems:
             unique = list(dict.fromkeys(problems))
             status += ". Zoom errors: " + " | ".join(unique[:2])
-        frappe.db.set_value("Zoom Account", account, {"last_sync": now_datetime(), "last_sync_status": status[:1000]},
+        frappe.db.set_value("Meeting Account", account, {"last_sync": now_datetime(), "last_sync_status": status[:1000]},
                             update_modified=False)
         frappe.db.commit()
     except ZoomError as e:
         frappe.db.rollback()
-        frappe.db.set_value("Zoom Account", account,
+        frappe.db.set_value("Meeting Account", account,
                             {"last_sync": now_datetime(), "last_sync_status": f"History import failed: {e}"[:1000]},
                             update_modified=False)
         frappe.db.commit()
@@ -392,11 +392,11 @@ def import_history(account, days=90):
 def refresh_now_window(client, account):
     """Ask Zoom which sessions around the current time are running (works without webhooks).
 
-    Updates Zoom Meeting.zoom_status ('started' while running). Returns how many are running.
+    Updates Online Meeting.zoom_status ('started' while running). Returns how many are running.
     """
     now = now_datetime()
     rows = frappe.get_all(
-        "Zoom Meeting",
+        "Online Meeting",
         filters={
             "zoom_account": account,
             "sync_status": "Synced",
@@ -421,6 +421,6 @@ def refresh_now_window(client, account):
         if status == "started":
             running += 1
         if status and status != r.zoom_status:
-            frappe.db.set_value("Zoom Meeting", r.name, "zoom_status", status, update_modified=False)
+            frappe.db.set_value("Online Meeting", r.name, "zoom_status", status, update_modified=False)
     frappe.db.commit()
     return running

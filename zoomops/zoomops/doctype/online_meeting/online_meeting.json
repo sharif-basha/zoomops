@@ -1,0 +1,588 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "ZM-.#####",
+ "creation": "2026-12-16 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "meeting_section",
+  "event_type",
+  "topic",
+  "zoom_account",
+  "host",
+  "meeting_type",
+  "cb1",
+  "start_time",
+  "duration",
+  "end_time",
+  "timezone",
+  "allow_overlap",
+  "agenda_section",
+  "agenda",
+  "registration_section",
+  "approval_type",
+  "registration_url",
+  "cb_reg",
+  "registrants_total",
+  "registrants_pending",
+  "panelists_section",
+  "panelists",
+  "recurrence_section",
+  "recurrence_type",
+  "repeat_interval",
+  "weekly_days",
+  "monthly_day",
+  "cb_rec",
+  "end_times",
+  "end_date_time",
+  "settings_section",
+  "waiting_room",
+  "join_before_host",
+  "mute_upon_entry",
+  "participant_video",
+  "practice_session",
+  "on_demand",
+  "hd_video",
+  "panelists_video",
+  "host_video",
+  "cb_set",
+  "auto_recording",
+  "alternative_hosts",
+  "passcode",
+  "zoom_section",
+  "sync_status",
+  "join_url",
+  "zoom_meeting_id",
+  "zoom_uuid",
+  "zoom_status",
+  "cb_zoom",
+  "source",
+  "last_synced_at",
+  "sync_error",
+  "pending_action",
+  "color",
+  "base_snapshot",
+  "panelists_snapshot",
+  "settings_json",
+  "occurrences_json"
+ ],
+ "fields": [
+  {
+   "fieldname": "meeting_section",
+   "fieldtype": "Section Break",
+   "idx": 1,
+   "label": "Session"
+  },
+  {
+   "bold": 1,
+   "default": "Meeting",
+   "description": "Webinars need a host with the Zoom Webinars add-on licence.",
+   "fieldname": "event_type",
+   "fieldtype": "Select",
+   "idx": 2,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Type",
+   "options": "Meeting\nWebinar",
+   "read_only_depends_on": "eval:doc.zoom_meeting_id",
+   "reqd": 1
+  },
+  {
+   "bold": 1,
+   "fieldname": "topic",
+   "fieldtype": "Data",
+   "idx": 3,
+   "in_list_view": 1,
+   "label": "Topic",
+   "length": 255,
+   "reqd": 1
+  },
+  {
+   "fieldname": "zoom_account",
+   "fieldtype": "Link",
+   "idx": 4,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Meeting Account",
+   "options": "Meeting Account",
+   "reqd": 1
+  },
+  {
+   "fieldname": "host",
+   "fieldtype": "Link",
+   "idx": 5,
+   "in_standard_filter": 1,
+   "label": "Host",
+   "options": "Meeting Host",
+   "reqd": 1
+  },
+  {
+   "default": "Scheduled",
+   "description": "Instant is available for meetings only.",
+   "fieldname": "meeting_type",
+   "fieldtype": "Select",
+   "idx": 6,
+   "label": "Schedule",
+   "options": "Scheduled\nRecurring (Fixed Time)\nRecurring (No Fixed Time)\nInstant"
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break",
+   "idx": 7
+  },
+  {
+   "depends_on": "eval:['Scheduled','Recurring (Fixed Time)'].includes(doc.meeting_type)",
+   "fieldname": "start_time",
+   "fieldtype": "Datetime",
+   "idx": 8,
+   "in_list_view": 1,
+   "label": "Start Time",
+   "mandatory_depends_on": "eval:['Scheduled','Recurring (Fixed Time)'].includes(doc.meeting_type)"
+  },
+  {
+   "default": "60",
+   "fieldname": "duration",
+   "fieldtype": "Int",
+   "idx": 9,
+   "label": "Duration (minutes)",
+   "reqd": 1
+  },
+  {
+   "fieldname": "end_time",
+   "fieldtype": "Datetime",
+   "idx": 10,
+   "label": "End Time",
+   "read_only": 1
+  },
+  {
+   "description": "IANA name shown to attendees, e.g. Asia/Kolkata",
+   "fieldname": "timezone",
+   "fieldtype": "Data",
+   "idx": 11,
+   "label": "Time Zone"
+  },
+  {
+   "fieldname": "allow_overlap",
+   "fieldtype": "Check",
+   "idx": 12,
+   "label": "Allow Overlap with Host's Other Sessions"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "agenda_section",
+   "fieldtype": "Section Break",
+   "idx": 13,
+   "label": "Agenda"
+  },
+  {
+   "fieldname": "agenda",
+   "fieldtype": "Text",
+   "idx": 14,
+   "label": "Agenda"
+  },
+  {
+   "depends_on": "eval:doc.event_type=='Webinar'",
+   "fieldname": "registration_section",
+   "fieldtype": "Section Break",
+   "idx": 15,
+   "label": "Registration"
+  },
+  {
+   "default": "No Registration",
+   "fieldname": "approval_type",
+   "fieldtype": "Select",
+   "idx": 16,
+   "label": "Registration",
+   "options": "No Registration\nAutomatically Approve\nManually Approve"
+  },
+  {
+   "fieldname": "registration_url",
+   "fieldtype": "Small Text",
+   "idx": 17,
+   "label": "Registration Link",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_reg",
+   "fieldtype": "Column Break",
+   "idx": 18
+  },
+  {
+   "fieldname": "registrants_total",
+   "fieldtype": "Int",
+   "idx": 19,
+   "label": "Registrants",
+   "read_only": 1
+  },
+  {
+   "fieldname": "registrants_pending",
+   "fieldtype": "Int",
+   "idx": 20,
+   "label": "Awaiting Approval",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.event_type=='Webinar'",
+   "description": "Speakers. Each gets a personal join link from Zoom.",
+   "fieldname": "panelists_section",
+   "fieldtype": "Section Break",
+   "idx": 21,
+   "label": "Panelists"
+  },
+  {
+   "allow_bulk_edit": 1,
+   "fieldname": "panelists",
+   "fieldtype": "Table",
+   "idx": 22,
+   "label": "Panelists",
+   "options": "Webinar Panelist"
+  },
+  {
+   "depends_on": "eval:doc.meeting_type=='Recurring (Fixed Time)'",
+   "fieldname": "recurrence_section",
+   "fieldtype": "Section Break",
+   "idx": 23,
+   "label": "Recurrence"
+  },
+  {
+   "fieldname": "recurrence_type",
+   "fieldtype": "Select",
+   "idx": 24,
+   "label": "Repeats",
+   "mandatory_depends_on": "eval:doc.meeting_type=='Recurring (Fixed Time)'",
+   "options": "\nDaily\nWeekly\nMonthly"
+  },
+  {
+   "default": "1",
+   "fieldname": "repeat_interval",
+   "fieldtype": "Int",
+   "idx": 25,
+   "label": "Every (interval)"
+  },
+  {
+   "depends_on": "eval:doc.recurrence_type=='Weekly'",
+   "description": "1=Sun, 2=Mon \u2026 7=Sat, comma-separated, e.g. 2,4",
+   "fieldname": "weekly_days",
+   "fieldtype": "Data",
+   "idx": 26,
+   "label": "Weekdays"
+  },
+  {
+   "depends_on": "eval:doc.recurrence_type=='Monthly'",
+   "fieldname": "monthly_day",
+   "fieldtype": "Int",
+   "idx": 27,
+   "label": "Day of Month"
+  },
+  {
+   "fieldname": "cb_rec",
+   "fieldtype": "Column Break",
+   "idx": 28
+  },
+  {
+   "fieldname": "end_times",
+   "fieldtype": "Int",
+   "idx": 29,
+   "label": "End After (occurrences)"
+  },
+  {
+   "fieldname": "end_date_time",
+   "fieldtype": "Datetime",
+   "idx": 30,
+   "label": "Or End On"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "settings_section",
+   "fieldtype": "Section Break",
+   "idx": 31,
+   "label": "Settings"
+  },
+  {
+   "default": "1",
+   "depends_on": "eval:doc.event_type!='Webinar'",
+   "fieldname": "waiting_room",
+   "fieldtype": "Check",
+   "idx": 32,
+   "label": "Waiting Room"
+  },
+  {
+   "depends_on": "eval:doc.event_type!='Webinar'",
+   "fieldname": "join_before_host",
+   "fieldtype": "Check",
+   "idx": 33,
+   "label": "Allow Join Before Host"
+  },
+  {
+   "depends_on": "eval:doc.event_type!='Webinar'",
+   "fieldname": "mute_upon_entry",
+   "fieldtype": "Check",
+   "idx": 34,
+   "label": "Mute Participants on Entry"
+  },
+  {
+   "depends_on": "eval:doc.event_type!='Webinar'",
+   "fieldname": "participant_video",
+   "fieldtype": "Check",
+   "idx": 35,
+   "label": "Participant Video On"
+  },
+  {
+   "depends_on": "eval:doc.event_type=='Webinar'",
+   "fieldname": "practice_session",
+   "fieldtype": "Check",
+   "idx": 36,
+   "label": "Practice Session"
+  },
+  {
+   "depends_on": "eval:doc.event_type=='Webinar'",
+   "fieldname": "on_demand",
+   "fieldtype": "Check",
+   "idx": 37,
+   "label": "On-demand (recording available to registrants)"
+  },
+  {
+   "depends_on": "eval:doc.event_type=='Webinar'",
+   "fieldname": "hd_video",
+   "fieldtype": "Check",
+   "idx": 38,
+   "label": "HD Video"
+  },
+  {
+   "default": "1",
+   "depends_on": "eval:doc.event_type=='Webinar'",
+   "fieldname": "panelists_video",
+   "fieldtype": "Check",
+   "idx": 39,
+   "label": "Panelists Video On"
+  },
+  {
+   "fieldname": "host_video",
+   "fieldtype": "Check",
+   "idx": 40,
+   "label": "Host Video On"
+  },
+  {
+   "fieldname": "cb_set",
+   "fieldtype": "Column Break",
+   "idx": 41
+  },
+  {
+   "default": "none",
+   "fieldname": "auto_recording",
+   "fieldtype": "Select",
+   "idx": 42,
+   "label": "Auto Recording",
+   "options": "none\nlocal\ncloud"
+  },
+  {
+   "description": "Emails separated by ; or ,",
+   "fieldname": "alternative_hosts",
+   "fieldtype": "Small Text",
+   "idx": 43,
+   "label": "Alternative Hosts"
+  },
+  {
+   "description": "Leave blank to let Zoom decide.",
+   "fieldname": "passcode",
+   "fieldtype": "Password",
+   "idx": 44,
+   "label": "Passcode"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "zoom_section",
+   "fieldtype": "Section Break",
+   "idx": 45,
+   "label": "Zoom Sync"
+  },
+  {
+   "default": "Pending",
+   "fieldname": "sync_status",
+   "fieldtype": "Select",
+   "idx": 46,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Sync Status",
+   "options": "Pending\nSynced\nFailed\nConflict\nDeleted\nDeleted Remotely\nCompleted",
+   "read_only": 1
+  },
+  {
+   "fieldname": "join_url",
+   "fieldtype": "Small Text",
+   "idx": 47,
+   "label": "Join URL",
+   "read_only": 1
+  },
+  {
+   "fieldname": "zoom_meeting_id",
+   "fieldtype": "Data",
+   "idx": 48,
+   "in_standard_filter": 1,
+   "label": "Zoom ID",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "zoom_uuid",
+   "fieldtype": "Data",
+   "idx": 49,
+   "label": "Zoom UUID",
+   "read_only": 1
+  },
+  {
+   "fieldname": "zoom_status",
+   "fieldtype": "Data",
+   "idx": 50,
+   "label": "Zoom Status",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_zoom",
+   "fieldtype": "Column Break",
+   "idx": 51
+  },
+  {
+   "default": "Desk",
+   "fieldname": "source",
+   "fieldtype": "Select",
+   "idx": 52,
+   "label": "Created From",
+   "options": "Desk\nZoom",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_synced_at",
+   "fieldtype": "Datetime",
+   "idx": 53,
+   "label": "Last Synced",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sync_error",
+   "fieldtype": "Small Text",
+   "idx": 54,
+   "label": "Last Sync Error",
+   "read_only": 1
+  },
+  {
+   "fieldname": "pending_action",
+   "fieldtype": "Select",
+   "hidden": 1,
+   "idx": 55,
+   "label": "Pending Action",
+   "options": "\nDelete",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "zoom_account.color",
+   "fieldname": "color",
+   "fieldtype": "Color",
+   "hidden": 1,
+   "idx": 56,
+   "label": "Colour",
+   "read_only": 1
+  },
+  {
+   "fieldname": "base_snapshot",
+   "fieldtype": "Long Text",
+   "hidden": 1,
+   "idx": 57,
+   "label": "Base Snapshot",
+   "read_only": 1
+  },
+  {
+   "fieldname": "panelists_snapshot",
+   "fieldtype": "Long Text",
+   "hidden": 1,
+   "idx": 58,
+   "label": "Panelists Snapshot",
+   "read_only": 1
+  },
+  {
+   "fieldname": "settings_json",
+   "fieldtype": "Long Text",
+   "hidden": 1,
+   "idx": 59,
+   "label": "Zoom Settings JSON",
+   "read_only": 1
+  },
+  {
+   "fieldname": "occurrences_json",
+   "fieldtype": "Long Text",
+   "hidden": 1,
+   "idx": 60,
+   "label": "Occurrences JSON",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-16 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "ZoomOps",
+ "name": "Online Meeting",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "ZoomOps Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "ZoomOps Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "ZoomOps User",
+   "write": 1
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "ZoomOps Auditor"
+  }
+ ],
+ "search_fields": "event_type,zoom_meeting_id,zoom_account,host",
+ "sort_field": "start_time",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "topic",
+ "track_changes": 1
+}

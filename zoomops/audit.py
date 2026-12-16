@@ -4,6 +4,7 @@ import json
 import frappe
 from frappe.utils import now_datetime
 
+from zoomops.legacy import OLD_NAME
 from zoomops.utils import canonical_json, get_lock, redact, sha256
 
 GENESIS = "GENESIS"
@@ -31,7 +32,7 @@ def write_audit(action, reference_doctype=None, reference_name=None, zoom_accoun
         before_r = redact(before) if before is not None else None
         after_r = redact(after) if after is not None else None
         record = {
-            "doctype": "Zoom Audit Trail",
+            "doctype": "Meeting Audit Trail",
             "action": action,
             "reference_doctype": reference_doctype,
             "reference_name": reference_name,
@@ -48,7 +49,7 @@ def write_audit(action, reference_doctype=None, reference_name=None, zoom_accoun
         lock = get_lock("audit", timeout=15, blocking_timeout=15)
         acquired = lock.acquire()
         try:
-            last = frappe.db.sql("select record_hash from `tabZoom Audit Trail` order by name desc limit 1")
+            last = frappe.db.sql("select record_hash from `tabMeeting Audit Trail` order by name desc limit 1")
             record["prev_hash"] = last[0][0] if last and last[0][0] else GENESIS
             record["record_hash"] = sha256(record["prev_hash"] + _hash_payload(record))
             frappe.get_doc(record).insert(ignore_permissions=True)
@@ -67,7 +68,7 @@ def verify_chain():
     rows = frappe.db.sql(
         """select name, action, reference_doctype, reference_name, zoom_account, actor, origin,
                   event_time, correlation_id, `before`, `after`, diff, prev_hash, record_hash
-           from `tabZoom Audit Trail` order by name asc""",
+           from `tabMeeting Audit Trail` order by name asc""",
         as_dict=True,
     )
     seen = {GENESIS}
@@ -75,6 +76,9 @@ def verify_chain():
     for r in rows:
         r["event_time"] = r["event_time"].replace(microsecond=0) if r.get("event_time") else None
         expected = sha256((r.prev_hash or "") + _hash_payload(r))
+        if expected != r.record_hash and r.reference_doctype in OLD_NAME:
+            # written before 2.0: the rename updated reference_doctype, the hash has the old name
+            expected = sha256((r.prev_hash or "") + _hash_payload({**r, "reference_doctype": OLD_NAME[r.reference_doctype]}))
         if expected != r.record_hash:
             tampered.append(r.name)
         if r.prev_hash not in seen:

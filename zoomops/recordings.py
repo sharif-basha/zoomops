@@ -1,8 +1,8 @@
 """Pull cloud recordings from Zoom (works without webhooks).
 
 Zoom lists recordings per user for a date range of at most one month, so longer
-imports walk back in 30-day windows. Each recording file becomes one Zoom Recording,
-linked to its Zoom Meeting and to the run (Zoom Meeting Instance) it was made in.
+imports walk back in 30-day windows. Each recording file becomes one Meeting Recording,
+linked to its Online Meeting and to the run (Meeting Instance) it was made in.
 Existing files are updated, so a file still "processing" in Zoom becomes "completed".
 """
 from datetime import timedelta
@@ -23,7 +23,7 @@ MAX_DAYS = 365
 def _kind_for(item):
     zoom_id = str(item.get("id") or "")
     if zoom_id:
-        etype = frappe.db.get_value("Zoom Meeting", {"zoom_meeting_id": zoom_id}, "event_type")
+        etype = frappe.db.get_value("Online Meeting", {"zoom_meeting_id": zoom_id}, "event_type")
         if etype:
             return WEBINAR if etype == "Webinar" else MEETING
     return WEBINAR if cint(item.get("type")) in (5, 6, 9) else MEETING
@@ -34,11 +34,11 @@ def _instance_for(account, host, item, kind):
     uuid = item.get("uuid")
     if not uuid:
         return None, None
-    row = frappe.db.get_value("Zoom Meeting Instance", {"zoom_uuid": uuid}, ["name", "zoom_meeting"], as_dict=True)
+    row = frappe.db.get_value("Meeting Instance", {"zoom_uuid": uuid}, ["name", "zoom_meeting"], as_dict=True)
     if row:
         return row.name, row.zoom_meeting
     zoom_id = str(item.get("id") or "")
-    parent = frappe.db.get_value("Zoom Meeting", {"zoom_meeting_id": zoom_id, "event_type": kind.label}) if zoom_id else None
+    parent = frappe.db.get_value("Online Meeting", {"zoom_meeting_id": zoom_id, "event_type": kind.label}) if zoom_id else None
     start = from_zoom_time(item.get("start_time"))
     duration = cint(item.get("duration"))
     from zoomops.sync import insert_instance
@@ -49,7 +49,7 @@ def _instance_for(account, host, item, kind):
         "zoom_meeting_id": zoom_id,
         "zoom_meeting": parent,
         "zoom_account": account,
-        "host": host if frappe.db.exists("Zoom Host", host) else None,
+        "host": host if frappe.db.exists("Meeting Host", host) else None,
         "topic": item.get("topic"),
         "actual_start": start or now_datetime(),
         "actual_end": add_to_date(start, minutes=duration) if start and duration else None,
@@ -60,7 +60,7 @@ def _instance_for(account, host, item, kind):
 
 
 def store_recording_item(account, host, item):
-    """Create or update the Zoom Recording rows for one meeting item from Zoom. Returns (added, updated)."""
+    """Create or update the Meeting Recording rows for one meeting item from Zoom. Returns (added, updated)."""
     kind = _kind_for(item)
     instance, meeting = _instance_for(account, host, item, kind)
     added = updated = 0
@@ -72,7 +72,7 @@ def store_recording_item(account, host, item):
             "meeting_instance": instance,
             "zoom_meeting": meeting,
             "zoom_account": account,
-            "host": host if frappe.db.exists("Zoom Host", host) else None,
+            "host": host if frappe.db.exists("Meeting Host", host) else None,
             "event_type": kind.label,
             "topic": item.get("topic"),
             "recording_type": f.get("recording_type") or f.get("file_type"),
@@ -88,9 +88,9 @@ def store_recording_item(account, host, item):
             "download_url": f.get("download_url"),
             "file_size_bytes": f.get("file_size") or None,
         }
-        name = frappe.db.get_value("Zoom Recording", {"recording_file_id": file_id})
+        name = frappe.db.get_value("Meeting Recording", {"recording_file_id": file_id})
         if name:
-            current = frappe.db.get_value("Zoom Recording", name, list(values) + ["archive_status"], as_dict=True)
+            current = frappe.db.get_value("Meeting Recording", name, list(values) + ["archive_status"], as_dict=True)
             changes = {k: v for k, v in values.items()
                        if v not in (None, "") and ("" if current.get(k) is None else str(current.get(k))) != str(v)}
             if not current.get("archive_status"):
@@ -98,10 +98,10 @@ def store_recording_item(account, host, item):
                 if status:
                     changes["archive_status"] = status
             if changes:
-                frappe.db.set_value("Zoom Recording", name, changes, update_modified=True)
+                frappe.db.set_value("Meeting Recording", name, changes, update_modified=True)
                 updated += 1
         else:
-            frappe.get_doc({"doctype": "Zoom Recording", "recording_file_id": file_id,
+            frappe.get_doc({"doctype": "Meeting Recording", "recording_file_id": file_id,
                             "archive_status": initial_status(values["file_type"], values["download_url"]), **values}).insert(ignore_permissions=True)
             added += 1
     return added, updated
@@ -136,7 +136,7 @@ def pull_recordings(client, account, hosts, days=2, problems=None):
 
 
 def import_recordings(account, days=90):
-    """Background job behind Zoom Account → Import Recordings."""
+    """Background job behind Meeting Account → Import Recordings."""
     from zoomops.sync import sync_hosts
 
     days = min(max(cint(days) or 90, 1), MAX_DAYS)
@@ -154,6 +154,6 @@ def import_recordings(account, days=90):
     except ZoomError as e:
         frappe.db.rollback()
         status = f"Recordings import failed: {e}"
-    frappe.db.set_value("Zoom Account", account, {"last_sync": now_datetime(), "last_sync_status": status[:1000]},
+    frappe.db.set_value("Meeting Account", account, {"last_sync": now_datetime(), "last_sync_status": status[:1000]},
                         update_modified=False)
     frappe.db.commit()
