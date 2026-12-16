@@ -143,7 +143,7 @@ def import_recordings(account, days=90):
     if is_google(account):
         from zoomops.google_meet import import_history as google_history
 
-        return google_history(account, min(cint(days) or 90, 180))  # Meet keeps conference records ~6 months
+        return google_history(account, min(cint(days) or 90, 180))  # same 180-day limit as Import Past Meetings
 
     days = min(max(cint(days) or 90, 1), MAX_DAYS)
     client = ZoomClient(account, actor="Administrator", origin="Scheduler")

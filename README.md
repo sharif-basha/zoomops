@@ -1,8 +1,8 @@
 # ZoomOps for Frappe
 
-**Version 1.1.0** · Frappe v15 · MIT licence · [Changelog](CHANGELOG.md)
+**Version 2.0.0** · Frappe v15 · MIT licence · [Changelog](CHANGELOG.md)
 
-> ZoomOps manages meetings and webinars across several Zoom accounts from one place in Frappe Desk. It schedules them, syncs changes both ways, tracks attendance, keeps recordings (optionally on your own NAS), and records every change in a tamper-evident audit trail.
+> ZoomOps manages online meetings across several Zoom accounts and Google Workspace domains (Google Meet) from one place in Frappe Desk. It schedules them, syncs changes both ways, tracks attendance, keeps recordings (optionally on your own NAS), and records every change in a tamper-evident audit trail.
 
 ## Table of contents
 
@@ -24,13 +24,14 @@
 
 ## Purpose and scope
 
-**Problem.** An organisation with many separate Zoom accounts (here about 10, each with its own licensed hosts) has no single view of what is scheduled, what is running, who attended, and where the recordings are. People log in to each account separately, double-book hosts and lose track of changes.
+**Problem.** An organisation with many separate Zoom accounts (here about 10, each with its own licensed hosts) and Google Meet in one or more Google Workspace domains has no single view of what is scheduled, what is running, who attended, and where the recordings are. People log in to each account separately, double-book hosts and lose track of changes.
 
-**Approach.** ZoomOps connects each Zoom account to Frappe with its own Server-to-Server OAuth app. Meetings and webinars become Frappe records that sync both ways with Zoom: by webhooks when the server is reachable from the internet, and by a 15-minute sync otherwise. Attendance, recordings and every change are stored in Frappe, so they can be reported on, permissioned and audited like any other business data.
+**Approach.** ZoomOps connects each Zoom account with its own Server-to-Server OAuth app, and each Google Workspace domain with a service account that has domain-wide delegation. Meetings and webinars become Frappe records that sync both ways with Zoom: by webhooks when the server is reachable from the internet, and by a 15-minute sync otherwise. Attendance, recordings and every change are stored in Frappe, so they can be reported on, permissioned and audited like any other business data.
 
 **In scope**
 
-- Several Zoom accounts in one Frappe site, each with its own credentials and admins
+- Several Zoom accounts and Google Workspace domains in one Frappe site, each with its own credentials and admins
+- Google Meet meetings as Google Calendar events with invitations, synced both ways, with attendance, recordings and transcripts
 - Meetings and webinars: create, edit, cancel, panelists, registrants, invitations
 - Two-way sync with conflict detection, deletion and meeting-to-webinar conversion handling
 - Attendance per run, daily usage, reports, a live Control Room and optional Superset dashboards
@@ -39,7 +40,8 @@
 
 **Out of scope**
 
-- Zoom Phone, Zoom Rooms, chat and whiteboards
+- Zoom Phone, Zoom Rooms, chat and whiteboards; webinars on Google Meet (Google Meet has none)
+- Microsoft Teams and Webex (planned as later versions)
 - Changing Zoom account settings, users or licences (do that in Zoom)
 - Recordings saved on a host's own computer (Zoom's API cannot reach them)
 - Deleting anything in Zoom other than meetings and webinars you cancel from Desk
@@ -50,7 +52,8 @@
 
 | Area | What you get |
 | --- | --- |
-| Accounts | One **Meeting Account** per Zoom account. Encrypted secrets, cached tokens with a refresh lock, **Test Connection**, **Sync Now** |
+| Platforms | **Zoom** and **Google Meet**, side by side: one meeting list, calendar, Control Room, attendance, recordings and audit trail for both |
+| Accounts | One **Meeting Account** per Zoom account or Google Workspace domain. Encrypted secrets, cached tokens with a refresh lock, **Test Connection**, **Sync Now** |
 | Meetings | Create, edit and cancel from Desk (scheduled, recurring, instant). Double-booking check per host. **Find Free Account** across all accounts. Start, join link, invitation copy |
 | One form for both | **Online Meeting** holds meetings *and* webinars: choose **Type** at the top and only the matching fields show. One list, one calendar, one Control Room |
 | Webinars | One-off and recurring webinars. Panelists (bulk import, personal join links, full invitations). Registration with bulk **Approve / Deny**, **Add Registrant**, registered-vs-attended |
@@ -70,6 +73,7 @@
 | Python | 3.10+ | The bench's Python |
 | OS | Ubuntu / Debian Linux, or WSL 2 on Windows | Production: a Linux server with supervisor |
 | Background workers and scheduler | Running | `bench start` in development; supervisor (or systemd) in production |
+| Google Workspace | A Google Cloud service account authorised for domain-wide delegation in each domain's Admin console | Needs a Workspace super admin. Meet recordings and transcripts depend on your Workspace edition |
 | Zoom | One Server-to-Server OAuth app per Zoom account | Created by the account owner or an admin. Attendance reports and cloud recordings need a paid Zoom plan; webinars need the Webinars add-on |
 | Public HTTPS address | Optional | Only for webhooks (near real time). Without it, the 15-minute sync is used |
 | ClickHouse + Superset | Optional | Only for the Superset dashboards (`clickhouse_sync` app) |
@@ -169,6 +173,26 @@ bench --site mysite.local set-config host_name https://<your-tunnel>.trycloudfla
 
 Re-save each Meeting Account so its Webhook Endpoint URL uses the tunnel address, and paste that into Zoom. Quick-tunnel addresses change on every restart; production needs a fixed domain with HTTPS.
 
+### 4b. Connect a Google Workspace domain (Google Meet)
+
+One **Meeting Account** per Workspace domain. You need a Google Cloud project and a Workspace **super admin**.
+
+1. **Google Cloud console** ([console.cloud.google.com](https://console.cloud.google.com)), in a project of your organisation: **APIs & Services → Enable APIs** and enable **Admin SDK API**, **Google Calendar API**, **Google Meet REST API** and **Google Drive API**.
+2. **IAM & Admin → Service Accounts → Create service account** (e.g. `zoomops`). No project roles are needed. Open it → **Keys → Add key → Create new key → JSON** and download the file. Keep it safe: it is the account's password.
+3. Note the service account's **Unique ID** (a long number; ZoomOps also shows it as *Client ID for Domain-wide Delegation* after saving).
+4. **Workspace Admin console** ([admin.google.com](https://admin.google.com)) of the domain: **Security → Access and data control → API controls → Manage Domain Wide Delegation → Add new**. Client ID = the Unique ID; OAuth scopes (comma-separated):
+
+   ```text
+   https://www.googleapis.com/auth/admin.directory.user.readonly,https://www.googleapis.com/auth/calendar.events,https://www.googleapis.com/auth/meetings.space.readonly,https://www.googleapis.com/auth/drive.readonly
+   ```
+
+   For several domains, repeat this step in each domain's Admin console (the same service account can be authorised in each), or use one service account per domain.
+5. In ZoomOps: **Meeting Account → New**, **Platform = Google Meet**, Account Name (e.g. `Meet-example.com`), **Workspace Domain** (`example.com`), **Admin User Email** (an admin of that domain, used only to read the user directory), paste the whole key file into **Service Account Key (JSON)**, add Account Admins, **Save**. The key is stored encrypted and the field is emptied.
+6. **Test Connection**: imports the domain's users as **Meeting Hosts** and checks Calendar, Meet and Drive access; any scope that is missing is named.
+7. On the **Meeting Hosts** whose Meet meetings ZoomOps should manage, tick **Manage This User's Meetings** (or just create a meeting for them in ZoomOps: that ticks it). Only those users' calendars and Meet records are read.
+
+Delegation changes in the Admin console can take a while to apply; if Test Connection reports a refused scope just after setup, try again later.
+
 ### 5. Give people access
 
 Assign roles in **User → Roles**:
@@ -243,7 +267,20 @@ Set **Type** to **Webinar** (or use **New Webinar**): the form shows Registratio
 - **After the webinar:** registrants show **Attended** and minutes; the **Webinar Attendance** report shows approved vs attended and the no-show rate.
 - **Converted in Zoom:** if a meeting is converted to a webinar (or back) and keeps its ID, the same record switches Type and follows Zoom; past runs stay linked and the change is audited.
 
-### Zoom Control Room
+### Google Meet meetings
+
+Choose a Google Meet account and a host, set the time, add **Invitees** (email, optional name, optional attendee) and save. ZoomOps creates a Google Calendar event in the host's calendar with a Meet link, and **Google Calendar emails the invitations** (and later changes and cancellations). The form then shows the **Meet Code**, the join link and each invitee's response.
+
+- **Edits** in ZoomOps update the calendar event; edits in Google Calendar (title, time, description, invitees, recurrence) come back with the 15-minute sync. A field changed on both sides becomes a **Conflict** as with Zoom.
+- **Recurring:** Daily, Weekly (weekdays) or Monthly (day of month), ending after N occurrences or on a date. Google Meet has no instant or "no fixed time" meetings and no webinars.
+- **Meetings created directly in Google Calendar** by a managed host (with a Meet link) are imported. Calls started without a calendar event (e.g. `meet.new`) appear as past records named *Google Meet &lt;code&gt;*.
+- **Runs and attendance:** each Meet conference becomes a **Meeting Instance**; after it ends, ZoomOps reads the participants and their join/leave times. Names are always available; emails only for people in your connected Workspace domains (Google returns user IDs, which ZoomOps matches to Meeting Hosts).
+- **Running now:** a Meet call in progress shows as running in the Control Room (up to 15 minutes behind).
+- **Recordings and transcripts:** Meet saves them to the organiser's Google Drive; ZoomOps lists them as **Meeting Recordings** (MP4 and transcript as text) and copies them to the NAS like Zoom recordings. Recording must be switched on in the meeting, and is available on Workspace editions that include Meet recording.
+- **Cancel in Google** removes the event from the host's calendar and Google emails the invitees.
+- **Find Free Account** offers Google users that have *Manage This User's Meetings* ticked.
+
+### Meetings Control Room
 
 **ZoomOps → Control Room** (`/app/zoom-control-room`) is the page for watching all accounts. It reads live Frappe data, refreshes every 30 seconds, and shows each user only what their role allows. `/app/zoom-live-board` redirects here.
 
@@ -352,6 +389,9 @@ Turn storage on in **one** Frappe site only.
 | Recording copy **Failed**: "Zoom refused the download" | Add the scope Zoom names in **Last Download Error**, then **Retry Copy to NAS** |
 | `mount.nfs: access denied` / `Protocol not supported` | NFS rule missing this server's IP / use `vers=3` or enable NFSv4.1 in DSM |
 | Need every Zoom call in the API log | Tick **Log Successful Read Calls** while troubleshooting |
+| Google: "Google refused a token … with scope …" | Domain-wide delegation for the service account's Client ID is missing that scope, or the user is not in the domain. Add the scope in the Admin console (step 4b) and wait a little |
+| Google: Test Connection lists users but no meetings appear | Tick **Manage This User's Meetings** on the hosts; only meetings they organise (with a Meet link) are imported |
+| Google: attendee has a name but no email | People outside your connected Workspace domains: Google gives ZoomOps no email for them |
 | Anything else | Desk → **Error Log**; **Meeting Webhook Event** list (Failed events have **Retry**) |
 
 ## Contributing
@@ -409,6 +449,8 @@ zoomops/
     ├── sync.py               # 15-minute reconcile, backfill, history import
     ├── webhooks.py           # verified webhook inbox and handlers
     ├── webinars.py           # panelists and registrants
+    ├── google_meet.py        # Google Meet connector: Directory, Calendar, Meet, Drive
+    ├── legacy.py             # pre-2.0 record names (rename migration, audit chain)
     ├── recordings.py         # cloud recordings: 15-minute pull, Import Recordings
     ├── archive.py            # NAS copies: download batch, play/download, retention
     ├── analytics.py          # attendance metrics, finalize, daily rollup
@@ -444,6 +486,14 @@ sudo supervisorctl restart all           # or the no-sudo restart above
 Then hard-refresh the browser (Ctrl+Shift+R). Git reports "detached HEAD" after checking out a tag; that is normal.
 
 **Roll back:** the same commands with the previous tag. Database changes are not undone (new fields stay unused; data written meanwhile is kept). Back up before a major version: `bench --site mysite.local backup --with-files`.
+
+**Upgrading from 1.x to 2.0** (records get platform-neutral names; all data is kept):
+
+1. Back up first: `bench --site mysite.local backup --with-files`.
+2. Install 2.0 and run `migrate`. A patch renames the records before anything else: Zoom Meeting → **Online Meeting**, Zoom Account → **Meeting Account**, Zoom Host → **Meeting Host**, Zoom Meeting Instance → **Meeting Instance**, Zoom Participant Session → **Meeting Participant Session**, Zoom Recording → **Meeting Recording**, Zoom Webinar Panelist/Registrant → **Webinar Panelist/Registrant**, and the Sync Conflict, Usage Daily, Webhook Event, API Log and Audit Trail records likewise. Links, user permissions, comments and versions follow; field names do not change. Existing accounts become **Platform = Zoom**.
+3. Restart and hard-refresh the browser. Addresses change (`/app/zoom-meeting` → `/app/online-meeting`); update bookmarks and any API client that uses `/api/resource/Zoom Meeting`.
+4. **ClickHouse and Superset:** in `clickhouse_sync`, sync the renamed DocTypes, so the views become `v_online_meeting`, `v_meeting_instance`, `v_meeting_host`, `v_meeting_participant_session`, `v_webinar_registrant` (check the names it creates). Then in Superset import each `*_datasets.zip` under **Datasets → Import** with **Overwrite**, then the matching `*_superset.zip` under **Dashboards → Import**. Build them with the generators in `superset/` (`python3 datasets_only.py <dashboard zip> <datasets zip>`); set `ZOOMOPS_LEGACY_VIEWS=1` while your views still have the old `v_zoom_*` names.
+5. The audit trail keeps verifying: entries written before 2.0 are checked against their original names.
 
 **Follow the latest code:** `git checkout main && git pull`, then `migrate`, `clear-cache` and restart. `main` may contain unreleased changes.
 

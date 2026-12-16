@@ -8,6 +8,25 @@ All notable changes to ZoomOps. Versions follow [semantic versioning](https://se
 
 Each version is a Git tag (`v1.0.0`, …) in `github.com/sharif-basha/zoomops`. How to install or roll back a version: see **Versions and updating** in the README.
 
+## [2.0.0] - 2026-12-16 - Google Meet and platform-neutral names
+
+**Action needed when upgrading:** back up, then `migrate`. Records are renamed (data kept); update bookmarks, API clients, `clickhouse_sync` and the Superset datasets. See "Upgrading from 1.x to 2.0" in the README.
+
+### Added
+- **Google Meet**: a Meeting Account per Google Workspace domain (service account with domain-wide delegation, key stored encrypted). Users from the directory become Meeting Hosts; ZoomOps manages the Meet meetings of hosts you choose.
+- Meetings created in ZoomOps become Google Calendar events with a Meet link; Calendar sends the **invitations** (new **Invitees** table with response status), changes and cancellations.
+- Two-way sync with Google Calendar (title, time, description, invitees, recurrence), with the same three-way merge and conflict handling as Zoom; meetings created in Calendar are imported; deletions detected.
+- Meet conference records become runs with attendance (participants, join/leave), running status in the Control Room, and **Import Past Meetings / Import Recordings** for Google accounts.
+- Meet recordings (Drive) and transcripts (Google Docs, as text) as Meeting Recordings, copied to the NAS like Zoom recordings.
+- **Platform** on accounts, meetings and hosts; platform-aware buttons (Check in Google, Cancel in Google, Join Meeting).
+- `superset/datasets_only.py` to build dataset-only bundles; `ZOOMOPS_LEGACY_VIEWS=1` for pre-2.0 view names.
+
+### Changed
+- Records renamed: Online Meeting, Meeting Account, Meeting Host, Meeting Instance, Meeting Participant Session, Meeting Recording, Meeting Sync Conflict, Meeting Usage Daily, Meeting Webhook Event, Meeting API Log, Meeting Audit Trail, Webinar Panelist, Webinar Registrant. Field names unchanged.
+- Number cards and charts renamed (Meetings Today, Webinars Today, Meetings Live Now, Meeting Sync Issues, Meetings Held, Meeting Minutes); the old ones are removed. Control Room page titled Meetings Control Room (same address).
+- Superset generators read the renamed views; built zips are no longer stored in the repository.
+- Error messages no longer assume Zoom.
+
 ## [1.1.0] - 2026-12-10 - NAS locations on recordings
 
 ### Added

@@ -5,3 +5,4 @@ zoomops.patches.rename_to_neutral_names
 zoomops.patches.merge_webinars_into_meetings
 zoomops.patches.fill_panelist_invitations
 zoomops.patches.fill_recording_details
+zoomops.patches.fill_platform
