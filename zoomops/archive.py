@@ -192,9 +192,17 @@ def archive_recording(name):
 
 
 def _download(rec, tmp):
+    from zoomops.google_meet import download_headers, invalidate, is_google
+
+    google = is_google(rec.zoom_account)
     for attempt in range(2):
-        token = get_access_token(rec.zoom_account, force=attempt > 0)
-        with requests.get(rec.download_url, headers={"Authorization": f"Bearer {token}"}, stream=True,
+        if google:
+            if attempt:
+                invalidate(rec.zoom_account)
+            headers = download_headers(rec)
+        else:
+            headers = {"Authorization": f"Bearer {get_access_token(rec.zoom_account, force=attempt > 0)}"}
+        with requests.get(rec.download_url, headers=headers, stream=True,
                           allow_redirects=True, timeout=(15, 300)) as resp:
             if resp.status_code == 401 and attempt == 0:
                 invalidate_token(rec.zoom_account)

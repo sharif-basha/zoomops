@@ -116,7 +116,13 @@ def detect_deleted(client, account, host, kind, seen):
 
 
 def sync_account(account):
+    from zoomops.google_meet import is_google
     from zoomops.webinars import sync_upcoming_registrants
+
+    if is_google(account):
+        from zoomops.google_meet import sync_account as google_sync
+
+        return google_sync(account)
 
     acc = frappe.get_doc("Meeting Account", account)
     if not acc.enabled:
@@ -231,6 +237,12 @@ def insert_instance(values):
 def backfill_past_instances(account, days=None):
     """Create meeting/webinar instances that webhooks missed, for the last N days."""
     days = cint(days or frappe.db.get_single_value("ZoomOps Settings", "backfill_days") or 2)
+    from zoomops.google_meet import is_google
+
+    if is_google(account):
+        from zoomops.google_meet import import_history as google_history
+
+        return google_history(account, days)
     client = ZoomClient(account, actor="Administrator", origin="Scheduler")
     _backfill_kind(client, account, MEETING, days)
     _backfill_kind(client, account, WEBINAR, days)
@@ -355,6 +367,12 @@ def _pull_recent_recordings(client, account, hosts, problems):
 def import_history(account, days=90):
     """Import past meetings (and their runs) for every host of an account, up to 180 days back."""
     days = min(max(cint(days) or 90, 1), 180)
+    from zoomops.google_meet import is_google
+
+    if is_google(account):
+        from zoomops.google_meet import import_history as google_history
+
+        return google_history(account, days)
     client = ZoomClient(account, actor="Administrator", origin="Scheduler")
     before = frappe.db.count("Online Meeting", {"zoom_account": account})
     counts = {"runs": 0, "meetings": 0}

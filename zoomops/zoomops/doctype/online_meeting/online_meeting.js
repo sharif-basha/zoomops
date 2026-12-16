@@ -103,6 +103,8 @@ const zoomops_session = {
 		const doc = frm.doc;
 		const web = this.is_webinar(frm);
 		const deleted = ["Deleted", "Deleted Remotely", "Completed"].includes(doc.sync_status);
+		const google = doc.platform === "Google Meet";
+		const P = google ? __("Google") : __("Zoom");
 
 		if (frm.is_new() || !doc.zoom_meeting_id) {
 			frm.add_custom_button(__("Find Free Account"), () => this.find_free_account(frm));
@@ -131,7 +133,7 @@ const zoomops_session = {
 		if (frm.is_new()) return;
 
 		if (doc.zoom_meeting_id && !deleted) {
-			frm.add_custom_button(web ? __("Start Webinar") : __("Start Meeting"), () => {
+			frm.add_custom_button(web ? __("Start Webinar") : google ? __("Join Meeting") : __("Start Meeting"), () => {
 				this.call("get_start_url", { meeting: doc.name }, (url) => url && window.open(url, "_blank"));
 			}).addClass("btn-primary");
 
@@ -172,14 +174,14 @@ const zoomops_session = {
 
 		if (doc.zoom_meeting_id && !["Deleted", "Deleted Remotely"].includes(doc.sync_status)) {
 			frm.add_custom_button(
-				__("Check in Zoom"),
+				__("Check in {0}", [P]),
 				() =>
 					this.call("check_in_zoom", { meeting: doc.name }, (result) => {
 						const msg = {
-							deleted: __("Zoom no longer has this {0}. It is now marked as deleted in Zoom.", [this.label(frm).toLowerCase()]),
+							deleted: __("{0} no longer has this {1}. It is now marked as deleted.", [P, this.label(frm).toLowerCase()]),
 							converted: __("Zoom converted this between meeting and webinar. This record now follows it (see the Activity log below)."),
-							exists: __("Still exists in Zoom; details refreshed."),
-							pending: __("Still exists in Zoom. Your unsaved Desk changes are being sent."),
+							exists: __("Still exists in {0}; details refreshed.", [P]),
+							pending: __("Still exists in {0}. Your Desk changes are being sent.", [P]),
 						}[result];
 						frappe.show_alert({ message: msg || result, indicator: result === "deleted" ? "orange" : "green" });
 						frm.reload_doc();
@@ -199,11 +201,13 @@ const zoomops_session = {
 				__("Actions")
 			);
 			frm.add_custom_button(
-				__("Cancel in Zoom"),
+				__("Cancel in {0}", [P]),
 				() =>
 					frappe.confirm(
 						web
 							? __("Cancel this webinar in Zoom? Registrants and panelists will no longer be able to join.")
+							: google
+							? __("Cancel this meeting? It is removed from the host's Google Calendar and the invitees get a cancellation email.")
 							: __("Cancel this meeting in Zoom? Attendees will no longer be able to join."),
 						() =>
 							this.call("cancel_meeting", { meeting: doc.name }, () => {
@@ -428,7 +432,7 @@ const zoomops_session = {
 					frappe.msgprint(
 						web
 							? __("No hosts are marked as having a webinar licence. Open Meeting Host and tick <b>Has Webinar Licence</b> for hosts with the Zoom Webinars add-on.")
-							: __("No licensed hosts found. Run Test Connection on your Zoom accounts first.")
+							: __("No hosts found. Run Test Connection on your accounts first; for Google Meet, tick Manage This User's Meetings on the hosts.")
 					);
 					return;
 				}

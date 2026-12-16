@@ -16,7 +16,7 @@ EVENT_DOCTYPES = ("Online Meeting",)
 
 def _throw_zoom(e):
     frappe.db.commit()  # keep API log / status changes made before the failure
-    frappe.throw(_("Zoom error: {0}").format(getattr(e, "message", None) or str(e)), title=_("Zoom"))
+    frappe.throw(getattr(e, "message", None) or str(e), title=_("Meeting platform error"))
 
 
 def _event_doc(doctype, name, ptype="write"):
@@ -33,6 +33,18 @@ def test_connection(account):
     from zoomops.sync import sync_hosts
 
     frappe.get_doc("Meeting Account", account).check_permission("write")
+    from zoomops.google_meet import is_google
+
+    if is_google(account):
+        from zoomops.google_meet import test_connection as google_test
+
+        try:
+            return google_test(account)
+        except ZoomError as e:
+            write_audit("Account Connection Failed", "Meeting Account", account, account, after={"error": str(e)})
+            frappe.db.set_value("Meeting Account", account, {"auth_status": "Reauthorization Required",
+                                                             "last_error": str(e)[:1000]}, update_modified=False)
+            _throw_zoom(e)
     invalidate_token(account)
     try:
         client = ZoomClient(account, origin="Desk")
@@ -110,7 +122,14 @@ def check_in_zoom(meeting):
     doc = _event_doc("Online Meeting", meeting, "read")
     kind = kind_of(doc)
     if not doc.zoom_meeting_id:
-        frappe.throw(_("This has not been created in Zoom yet."))
+        frappe.throw(_("This has not been created on the meeting platform yet."))
+    from zoomops.google_meet import check_now, is_google
+
+    if is_google(doc.zoom_account):
+        try:
+            return check_now(doc)
+        except ZoomError as e:
+            _throw_zoom(e)
     client = ZoomClient(doc.zoom_account, origin="Desk")
     try:
         remote = client.get(f"/{kind.api}/{doc.zoom_meeting_id}")
@@ -148,7 +167,12 @@ def get_start_url(meeting, doctype="Online Meeting"):
     kind = kind_of(doc)
     zoom_id = doc.get(kind.id_field)
     if not zoom_id:
-        frappe.throw(_("This has not been created in Zoom yet."))
+        frappe.throw(_("This has not been created on the meeting platform yet."))
+    from zoomops.google_meet import is_google
+
+    if is_google(doc.zoom_account):
+        write_audit("Host Start Link Opened", doctype, meeting, doc.zoom_account, origin="Desk")
+        return doc.join_url  # Google Meet: the host joins with the same link, signed in
     try:
         data = ZoomClient(doc.zoom_account, origin="Desk").get(f"/{kind.api}/{zoom_id}")
     except ZoomError as e:
@@ -161,7 +185,11 @@ def get_start_url(meeting, doctype="Online Meeting"):
 def get_invitation(meeting):
     doc = _event_doc("Online Meeting", meeting, "read")
     if not doc.zoom_meeting_id:
-        frappe.throw(_("This meeting has not been created in Zoom yet."))
+        frappe.throw(_("This meeting has not been created on the meeting platform yet."))
+    from zoomops.google_meet import invitation_text, is_google
+
+    if is_google(doc.zoom_account):
+        return invitation_text(doc)
     if doc.event_type == "Webinar":
         return doc.registration_url or doc.join_url
     try:
@@ -183,7 +211,11 @@ def get_availability(start_time, duration=60, exclude=None, kind="meeting"):
     result = []
     for account in accounts:
         filters = {"zoom_account": account, "user_type": "Licensed"}
-        if kind == "webinar":
+        if frappe.db.get_value("Meeting Account", account, "platform") == "Google Meet":
+            if kind == "webinar":
+                continue  # Google Meet has no webinars
+            filters["manage_meetings"] = 1  # not every user in the domain
+        elif kind == "webinar":
             filters["webinar_licence"] = 1
         hosts = frappe.get_all("Meeting Host", filters=filters, fields=["name", "display_name", "email"])
         for h in hosts:

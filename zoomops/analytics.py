@@ -114,6 +114,12 @@ def _fetch_report_participants(client, uuid, event_type="Meeting"):
 
 def finalize_instance(instance_name):
     """Replace webhook-built sessions with Zoom's authoritative participant report."""
+    from zoomops.google_meet import is_google
+
+    if is_google(frappe.db.get_value("Meeting Instance", instance_name, "zoom_account")):
+        from zoomops.google_meet import finalize_instance as google_finalize
+
+        return google_finalize(instance_name)
     inst = frappe.get_doc("Meeting Instance", instance_name)
     if inst.status == "Finalized":
         return

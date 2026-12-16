@@ -137,7 +137,13 @@ def pull_recordings(client, account, hosts, days=2, problems=None):
 
 def import_recordings(account, days=90):
     """Background job behind Meeting Account → Import Recordings."""
+    from zoomops.google_meet import is_google
     from zoomops.sync import sync_hosts
+
+    if is_google(account):
+        from zoomops.google_meet import import_history as google_history
+
+        return google_history(account, min(cint(days) or 90, 180))  # Meet keeps conference records ~6 months
 
     days = min(max(cint(days) or 90, 1), MAX_DAYS)
     client = ZoomClient(account, actor="Administrator", origin="Scheduler")

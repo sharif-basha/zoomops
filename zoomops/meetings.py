@@ -365,6 +365,12 @@ def push_meeting(meeting, action="sync"):
 
 
 def push_record(doctype, name, action="sync"):
+    from zoomops.google_meet import is_google
+
+    if is_google(frappe.db.get_value(doctype, name, "zoom_account")):
+        from zoomops.google_meet import push_record as google_push
+
+        return google_push(doctype, name, action)
     lock = get_lock(f"{doctype}:{name}", timeout=180, blocking_timeout=120)
     if not lock.acquire():
         raise ZoomTransientError(f"{doctype} {name} is locked by another sync; will retry")
@@ -677,15 +683,22 @@ def resolve_conflict(conflict_name, resolution):
         frappe.throw(_("This conflict is already resolved."))
     doc = frappe.get_doc("Online Meeting", conflict.zoom_meeting)
     kind = kind_of(doc)
-    client = ZoomClient(doc.zoom_account, origin="Desk")
-    remote = client.get(f"/{kind.api}/{doc.get(kind.id_field)}")
+    from zoomops.google_meet import is_google
 
-    if resolution == "Keep Remote":
+    if is_google(doc.zoom_account):
+        from zoomops.google_meet import resolve_conflict as google_resolve
+
+        google_resolve(conflict, doc, resolution)
+    elif resolution == "Keep Remote":
+        client = ZoomClient(doc.zoom_account, origin="Desk")
+        remote = client.get(f"/{kind.api}/{doc.get(kind.id_field)}")
         apply_remote_to_doc(doc, remote, client=client)
         _mark_synced(doc, remote)
         _save_from_sync(doc)
     elif resolution == "Keep Local":
         # Treat Zoom's current state as the base, so every local difference is pushed.
+        client = ZoomClient(doc.zoom_account, origin="Desk")
+        remote = client.get(f"/{kind.api}/{doc.get(kind.id_field)}")
         doc.base_snapshot = canonical_json(remote_canonical(remote, kind))
         doc.sync_status = "Pending"
         doc.sync_error = ""

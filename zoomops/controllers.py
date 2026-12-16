@@ -43,6 +43,7 @@ class ZoomEventController:
         if self.flags.zoomops_from_sync:
             return
         self.validate_host()
+        self.validate_platform()
         self.validate_schedule()
         self.validate_overlap()
         self.validate_kind()
@@ -75,9 +76,35 @@ class ZoomEventController:
     def validate_host(self):
         host_account = frappe.db.get_value("Meeting Host", self.host, "zoom_account")
         if host_account != self.zoom_account:
-            frappe.throw(_("Host {0} belongs to Zoom account {1}, not {2}.").format(self.host, host_account, self.zoom_account))
+            frappe.throw(_("Host {0} belongs to account {1}, not {2}.").format(self.host, host_account, self.zoom_account))
         if not frappe.db.get_value("Meeting Account", self.zoom_account, "enabled"):
-            frappe.throw(_("Zoom account {0} is disabled.").format(self.zoom_account))
+            frappe.throw(_("Account {0} is disabled.").format(self.zoom_account))
+
+    def _google(self):
+        return frappe.db.get_value("Meeting Account", self.zoom_account, "platform", cache=True) == "Google Meet"
+
+    def _canonical(self):
+        if self._google():
+            from zoomops.google_meet import local_canonical as google_canonical
+
+            return google_canonical(self)
+        return local_canonical(self)
+
+    def validate_platform(self):
+        if not self._google():
+            if self.get("invitees"):
+                frappe.throw(_("Invitees are for Google Meet meetings. For Zoom, share the invitation or use webinar registration."))
+            return
+        if self.event_type == "Webinar":
+            frappe.throw(_("Google Meet has no webinars. Choose a Zoom account for a webinar."))
+        if self.meeting_type in ("Instant", "Recurring (No Fixed Time)"):
+            frappe.throw(_("Google Meet meetings need a start time: choose Scheduled or Recurring (Fixed Time)."))
+        seen = set()
+        for row in self.get("invitees") or []:
+            row.email = (row.email or "").strip().lower()
+            if row.email in seen:
+                frappe.throw(_("{0} is listed twice in Invitees.").format(row.email))
+            seen.add(row.email)
 
     def validate_schedule(self):
         if cint(self.duration) <= 0:
@@ -112,10 +139,10 @@ class ZoomEventController:
 
     def mark_pending_if_changed(self):
         if self.sync_status in DELETED_STATES:
-            frappe.throw(_("This was cancelled in Zoom and can no longer be edited."))
+            frappe.throw(_("This was cancelled and can no longer be edited."))
         if self.sync_status == "Completed":
-            frappe.throw(_("This is a past session imported from Zoom's history and can no longer be edited."))
-        changed = self.is_new() or local_canonical(self) != json_loads(self.base_snapshot, {})
+            frappe.throw(_("This is a past session imported from the meeting platform's history and can no longer be edited."))
+        changed = self.is_new() or self._canonical() != json_loads(self.base_snapshot, {})
         passcode_changed = not self.is_new() and self.has_value_changed("passcode")
         if not (changed or passcode_changed or self.extra_changed()):
             return
@@ -137,7 +164,7 @@ class ZoomEventController:
             self.name,
             self.zoom_account,
             before=json_loads(self.base_snapshot, None),
-            after=local_canonical(self),
+            after=self._canonical(),
             origin=_origin(),
         )
         enqueue_push(self.name, doctype=self.doctype)
@@ -145,6 +172,6 @@ class ZoomEventController:
     def on_trash(self):
         k = self._kind
         if self.get(k.id_field) and self.sync_status not in LOCKED_STATES:
-            frappe.throw(_("Cancel it in Zoom first (Actions → Cancel in Zoom), then delete this record."))
+            frappe.throw(_("Cancel it on the meeting platform first (Actions → Cancel), then delete this record."))
         write_audit(f"{k.label} Record Deleted", self.doctype, self.name, self.zoom_account,
                     before=local_canonical(self), origin="Desk")

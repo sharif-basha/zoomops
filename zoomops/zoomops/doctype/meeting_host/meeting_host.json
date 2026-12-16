@@ -2,7 +2,7 @@
  "actions": [],
  "allow_rename": 0,
  "autoname": "field:zoom_user_id",
- "creation": "2026-12-16 18:00:00.000000",
+ "creation": "2026-12-16 19:00:00.000000",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
@@ -13,6 +13,8 @@
   "cb1",
   "user_type",
   "status",
+  "platform",
+  "manage_meetings",
   "frappe_user",
   "webinar_licence",
   "first_name",
@@ -24,7 +26,7 @@
    "fieldname": "zoom_user_id",
    "fieldtype": "Data",
    "idx": 1,
-   "label": "Zoom User ID",
+   "label": "Platform User ID",
    "read_only": 1,
    "reqd": 1,
    "unique": 1
@@ -73,14 +75,31 @@
    "fieldname": "status",
    "fieldtype": "Data",
    "idx": 7,
-   "label": "Zoom Status",
+   "label": "Status",
    "read_only": 1
+  },
+  {
+   "fetch_from": "zoom_account.platform",
+   "fieldname": "platform",
+   "fieldtype": "Data",
+   "idx": 8,
+   "in_standard_filter": 1,
+   "label": "Platform",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.platform=='Google Meet'",
+   "description": "Google Meet: ZoomOps reads and manages this user's Meet meetings in their Google Calendar. Ticked automatically when a meeting is created for them in ZoomOps.",
+   "fieldname": "manage_meetings",
+   "fieldtype": "Check",
+   "idx": 9,
+   "label": "Manage This User's Meetings"
   },
   {
    "description": "Users mapped here can manage meetings they host.",
    "fieldname": "frappe_user",
    "fieldtype": "Link",
-   "idx": 8,
+   "idx": 10,
    "label": "Frappe User",
    "options": "User"
   },
@@ -88,34 +107,34 @@
    "description": "Tick for hosts with the Zoom Webinars add-on. Set automatically when the host already has webinars.",
    "fieldname": "webinar_licence",
    "fieldtype": "Check",
-   "idx": 9,
+   "idx": 11,
    "label": "Has Webinar Licence"
   },
   {
    "fieldname": "first_name",
    "fieldtype": "Data",
-   "idx": 10,
+   "idx": 12,
    "label": "First Name",
    "read_only": 1
   },
   {
    "fieldname": "last_name",
    "fieldtype": "Data",
-   "idx": 11,
+   "idx": 13,
    "label": "Last Name",
    "read_only": 1
   },
   {
    "fieldname": "last_synced_at",
    "fieldtype": "Datetime",
-   "idx": 12,
+   "idx": 14,
    "label": "Last Synced",
    "read_only": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-16 18:00:00.000000",
+ "modified": "2026-12-16 19:00:00.000000",
  "modified_by": "Administrator",
  "module": "ZoomOps",
  "name": "Meeting Host",

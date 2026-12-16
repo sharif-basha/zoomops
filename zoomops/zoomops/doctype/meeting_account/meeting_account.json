@@ -2,11 +2,12 @@
  "actions": [],
  "allow_rename": 0,
  "autoname": "field:account_name",
- "creation": "2026-12-16 18:00:00.000000",
+ "creation": "2026-12-16 19:00:00.000000",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
   "account_name",
+  "platform",
   "enabled",
   "color",
   "cb1",
@@ -20,6 +21,14 @@
   "cb2",
   "webhook_url",
   "granted_scopes",
+  "google_section",
+  "google_domain",
+  "google_admin_email",
+  "google_key_json",
+  "cb_google",
+  "google_client_email",
+  "google_client_id",
+  "google_scopes",
   "token_expires_at",
   "sync_section",
   "last_sync",
@@ -40,29 +49,42 @@
    "unique": 1
   },
   {
+   "bold": 1,
+   "default": "Zoom",
+   "fieldname": "platform",
+   "fieldtype": "Select",
+   "idx": 2,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Platform",
+   "options": "Zoom\nGoogle Meet",
+   "reqd": 1,
+   "set_only_once": 1
+  },
+  {
    "default": "1",
    "fieldname": "enabled",
    "fieldtype": "Check",
-   "idx": 2,
+   "idx": 3,
    "in_list_view": 1,
    "label": "Enabled"
   },
   {
    "fieldname": "color",
    "fieldtype": "Color",
-   "idx": 3,
+   "idx": 4,
    "label": "Calendar Colour"
   },
   {
    "fieldname": "cb1",
    "fieldtype": "Column Break",
-   "idx": 4
+   "idx": 5
   },
   {
    "default": "Not Connected",
    "fieldname": "auth_status",
    "fieldtype": "Select",
-   "idx": 5,
+   "idx": 6,
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Connection Status",
@@ -72,122 +94,182 @@
   {
    "fieldname": "licensed_hosts",
    "fieldtype": "Int",
-   "idx": 6,
+   "idx": 7,
    "label": "Licensed Hosts",
    "read_only": 1
   },
   {
+   "depends_on": "eval:doc.platform!='Google Meet'",
    "description": "Create a Server-to-Server OAuth app inside this Zoom account (marketplace.zoom.us \u2192 Develop \u2192 Build App) and paste its credentials here.",
    "fieldname": "credentials_section",
    "fieldtype": "Section Break",
-   "idx": 7,
+   "idx": 8,
    "label": "Zoom App Credentials (Server-to-Server OAuth)"
   },
   {
    "fieldname": "zoom_account_id",
    "fieldtype": "Data",
-   "idx": 8,
-   "label": "Meeting Account ID",
-   "reqd": 1
+   "idx": 9,
+   "label": "Zoom Account ID",
+   "mandatory_depends_on": "eval:doc.platform!='Google Meet'"
   },
   {
    "fieldname": "client_id",
    "fieldtype": "Data",
-   "idx": 9,
+   "idx": 10,
    "label": "Client ID",
-   "reqd": 1
+   "mandatory_depends_on": "eval:doc.platform!='Google Meet'"
   },
   {
    "fieldname": "client_secret",
    "fieldtype": "Password",
-   "idx": 10,
+   "idx": 11,
    "label": "Client Secret",
-   "reqd": 1
+   "mandatory_depends_on": "eval:doc.platform!='Google Meet'"
   },
   {
    "description": "From the app's Feature \u2192 Event Subscriptions page. Needed for real-time updates.",
    "fieldname": "webhook_secret_token",
    "fieldtype": "Password",
-   "idx": 11,
+   "idx": 12,
    "label": "Webhook Secret Token"
   },
   {
    "fieldname": "cb2",
    "fieldtype": "Column Break",
-   "idx": 12
+   "idx": 13
   },
   {
    "description": "Paste this as the Event notification endpoint URL in the Zoom app.",
    "fieldname": "webhook_url",
    "fieldtype": "Small Text",
-   "idx": 13,
+   "idx": 14,
    "label": "Webhook Endpoint URL",
    "read_only": 1
   },
   {
    "fieldname": "granted_scopes",
    "fieldtype": "Small Text",
-   "idx": 14,
+   "idx": 15,
    "label": "Granted Scopes",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.platform=='Google Meet'",
+   "description": "One account per Google Workspace domain. See the README: create a service account, enable the APIs, and authorise its Client ID for the scopes shown below in the Workspace Admin console.",
+   "fieldname": "google_section",
+   "fieldtype": "Section Break",
+   "idx": 16,
+   "label": "Google Workspace (Service Account with Domain-wide Delegation)"
+  },
+  {
+   "description": "e.g. example.com",
+   "fieldname": "google_domain",
+   "fieldtype": "Data",
+   "idx": 17,
+   "label": "Workspace Domain",
+   "mandatory_depends_on": "eval:doc.platform=='Google Meet'"
+  },
+  {
+   "description": "A Workspace admin in this domain. Used only to read the user directory.",
+   "fieldname": "google_admin_email",
+   "fieldtype": "Data",
+   "idx": 18,
+   "label": "Admin User Email",
+   "mandatory_depends_on": "eval:doc.platform=='Google Meet'",
+   "options": "Email"
+  },
+  {
+   "description": "Paste the key file's contents once. It is stored encrypted and this field is emptied on save. Paste again to replace the key.",
+   "fieldname": "google_key_json",
+   "fieldtype": "Code",
+   "idx": 19,
+   "label": "Service Account Key (JSON)",
+   "options": "JSON"
+  },
+  {
+   "fieldname": "cb_google",
+   "fieldtype": "Column Break",
+   "idx": 20
+  },
+  {
+   "fieldname": "google_client_email",
+   "fieldtype": "Data",
+   "idx": 21,
+   "label": "Service Account",
+   "read_only": 1
+  },
+  {
+   "fieldname": "google_client_id",
+   "fieldtype": "Data",
+   "idx": 22,
+   "label": "Client ID for Domain-wide Delegation",
+   "read_only": 1
+  },
+  {
+   "fieldname": "google_scopes",
+   "fieldtype": "Small Text",
+   "idx": 23,
+   "label": "Scopes to Authorise",
    "read_only": 1
   },
   {
    "fieldname": "token_expires_at",
    "fieldtype": "Datetime",
-   "idx": 15,
+   "idx": 24,
    "label": "Token Expires At",
    "read_only": 1
   },
   {
    "fieldname": "sync_section",
    "fieldtype": "Section Break",
-   "idx": 16,
+   "idx": 25,
    "label": "Sync"
   },
   {
    "fieldname": "last_sync",
    "fieldtype": "Datetime",
-   "idx": 17,
+   "idx": 26,
    "label": "Last Sync",
    "read_only": 1
   },
   {
    "fieldname": "last_sync_status",
    "fieldtype": "Small Text",
-   "idx": 18,
+   "idx": 27,
    "label": "Last Sync Result",
    "read_only": 1
   },
   {
    "fieldname": "cb3",
    "fieldtype": "Column Break",
-   "idx": 19
+   "idx": 28
   },
   {
    "fieldname": "last_error",
    "fieldtype": "Small Text",
-   "idx": 20,
+   "idx": 29,
    "label": "Last Error",
    "read_only": 1
   },
   {
    "fieldname": "admins_section",
    "fieldtype": "Section Break",
-   "idx": 21,
+   "idx": 30,
    "label": "Account Admins"
   },
   {
    "description": "Users who administer this Zoom account. They can see and manage all of its meetings.",
    "fieldname": "account_admins",
    "fieldtype": "Table",
-   "idx": 22,
+   "idx": 31,
    "label": "Account Admins",
    "options": "Meeting Account Admin"
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-16 18:00:00.000000",
+ "modified": "2026-12-16 19:00:00.000000",
  "modified_by": "Administrator",
  "module": "ZoomOps",
  "name": "Meeting Account",

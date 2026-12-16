@@ -14,14 +14,16 @@ frappe.ui.form.on("Meeting Account", {
 					method: "zoomops.api.test_connection",
 					args: { account: frm.doc.name },
 					freeze: true,
-					freeze_message: __("Contacting Zoom…"),
+					freeze_message: frm.doc.platform === "Google Meet" ? __("Contacting Google…") : __("Contacting Zoom…"),
 					callback(r) {
 						if (r.message) {
 							const warnings = r.message.warnings || [];
-							let message = __("Connected to Zoom. {0} users synced, {1} licensed hosts.", [
-								r.message.hosts,
-								r.message.licensed_hosts || 0,
-							]);
+							let message = frm.doc.platform === "Google Meet"
+								? __("Connected to Google Workspace. {0} users synced. Tick <b>Manage This User's Meetings</b> on the Meeting Hosts whose Meet meetings ZoomOps should manage.", [r.message.hosts])
+								: __("Connected to Zoom. {0} users synced, {1} licensed hosts.", [
+									r.message.hosts,
+									r.message.licensed_hosts || 0,
+								]);
 							if (warnings.length) {
 								message += "<br><br><b>" + __("But:") + "</b><ul>" +
 									warnings.map((w) => `<li>${frappe.utils.escape_html(w)}</li>`).join("") + "</ul>";
@@ -142,11 +144,19 @@ frappe.ui.form.on("Meeting Account", {
 				__("Actions")
 			);
 
-			frm.add_custom_button(
-				__("Copy Webhook URL"),
-				() => frappe.utils.copy_to_clipboard(frm.doc.webhook_url),
-				__("Actions")
-			);
+			if (frm.doc.platform !== "Google Meet") {
+				frm.add_custom_button(
+					__("Copy Webhook URL"),
+					() => frappe.utils.copy_to_clipboard(frm.doc.webhook_url),
+					__("Actions")
+				);
+			} else {
+				frm.add_custom_button(
+					__("Managed Users"),
+					() => frappe.set_route("List", "Meeting Host", { zoom_account: frm.doc.name, manage_meetings: 1 }),
+					__("View")
+				);
+			}
 
 			frm.add_custom_button(
 				__("Meetings"),
